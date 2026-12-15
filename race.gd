@@ -12,15 +12,25 @@ enum State { READY, RACING, PAUSED, FINISHED }
 
 class Rival:
 	var car := MeshInstance3D.new()
+	var index: int
+	var cruise: float
+	var grip: float
 	var distance: float
 	var lane: float
 	var speed: float
 	var lateral := 0.0
 
+	func _init(livery: int, mesh: Mesh, top_speed: float, corner_grip: float) -> void:
+		index = livery
+		car.mesh = mesh
+		cruise = top_speed
+		grip = corner_grip
+
 var track := Circuit.new()
 var camera := Camera3D.new()
 var cockpit := Cockpit.new()
 var rivals: Array[Rival] = []
+var traffic: Array[Rival] = []
 var clouds: Array[CPUParticles3D] = []
 var hud := Control.new()
 var touch: Touch
@@ -55,8 +65,7 @@ func _ready() -> void:
 	_environment()
 	var builder := Formula.new()
 	for i in GRID.size():
-		var rival := Rival.new()
-		rival.car.mesh = builder.build(i)
+		var rival := Rival.new(i, builder.build(i), 71.0 + 1.3 * (i % 5), 31.0 + i)
 		add_child(rival.car)
 		rivals.append(rival)
 	_dust()
@@ -160,6 +169,7 @@ func _reset() -> void:
 	cockpit.lean = 0
 	cockpit.dirt = Vector2.ZERO
 	cockpit.lens_dirt = Vector2.ZERO
+	cockpit.lens_shed = Vector2.ZERO
 	for i in 2:
 		clouds[i].speed_scale = 1.0
 		clouds[i].restart()
@@ -167,6 +177,9 @@ func _reset() -> void:
 		cockpit.spray[i].restart()
 	hit.stop()
 	hit.stream_paused = false
+	for r in traffic:
+		r.car.queue_free()
+	traffic.clear()
 	for i in rivals.size():
 		var r := rivals[i]
 		r.distance = GRID[i]
@@ -295,10 +308,9 @@ func _advance(dt: float, gas: float, axis: float) -> void:
 	lane += lateral * dt
 	var free_lane := lane
 	distance += speed * dt
-	place = 1
-	for i in rivals.size():
-		var r := rivals[i]
-		_drive_rival(r, i, dt)
+	var field := rivals + traffic
+	for r in field:
+		_drive_rival(r, field, dt)
 		var gap := wrapf(r.distance - distance, -track.length / 2, track.length / 2)
 		if absf(gap) < 4.12 and absf(lane - r.lane) < 1.9:
 			var side := signf(lane - r.lane) if lane != r.lane else 1.0
@@ -314,9 +326,12 @@ func _advance(dt: float, gas: float, axis: float) -> void:
 				lane = r.lane + side * 1.92
 				lateral = side * 5
 			_crash(side, closing)
+		_position_rival(r)
+	place = 1
+	for r in rivals:
 		if r.distance > distance:
 			place += 1
-		_position_rival(r)
+	_update_traffic()
 	var edge := track.wall(distance) - 1.07
 	if absf(lane) > edge:
 		var side := signf(lane)
@@ -336,11 +351,36 @@ func _advance(dt: float, gas: float, axis: float) -> void:
 		hud.queue_redraw()
 
 
-func _drive_rival(r: Rival, index: int, dt: float) -> void:
-	var goal := minf(71.0 + 1.3 * (index % 5), _target_speed(r.distance + 17, 31.0 + index))
-	var path: float = LANES[index] * 0.87 + sin(0.009 * r.distance + index * 3.0) * 1.41
+func _update_traffic() -> void:
+	# Reuse the field's meshes, not its race positions. Retire backmarkers out of view.
+	for i in range(traffic.size() - 1, -1, -1):
+		var gap := traffic[i].distance - distance
+		if gap < -24.0 or gap > camera.far + 50.0:
+			traffic[i].car.queue_free()
+			traffic.remove_at(i)
+	if not traffic.is_empty() or place != 1 or distance + 500.0 >= LAPS * track.length:
+		return
+	var start := distance + randf_range(235.0, 325.0)
+	var cruise := randf_range(46.0, 57.0)
+	var liveries := range(rivals.size())
+	liveries.shuffle()
+	for i in randi_range(1, 3):
+		var index: int = liveries[i]
+		var r := Rival.new(index, rivals[index].car.mesh, cruise, 23.0)
+		r.distance = start
+		r.lane = LANES[index]
+		r.speed = minf(cruise, _target_speed(start + 17, r.grip))
+		_position_rival(r)
+		add_child(r.car)
+		traffic.append(r)
+		start += randf_range(14.0, 26.0)
+
+
+func _drive_rival(r: Rival, field: Array[Rival], dt: float) -> void:
+	var goal := minf(r.cruise, _target_speed(r.distance + 17, r.grip))
+	var path: float = LANES[r.index] * 0.87 + sin(0.009 * r.distance + r.index * 3.0) * 1.41
 	path += clampf(track.bend(r.distance) * 50.0, -0.95, 0.95)
-	for other in rivals:
+	for other in field:
 		var gap := other.distance - r.distance
 		if gap > 0 and gap < 13.0 and absf(other.lane - r.lane) < 2.2:
 			path = other.lane + (2.54 if other.lane < 0 else -2.54)

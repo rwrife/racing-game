@@ -126,8 +126,37 @@ func _run() -> void:
 	assert(not game.cockpit.spray[1].emitting and game.gravel.volume_linear == 0)
 	assert(game.cockpit.lens_dirt.y >= marks.y)
 
+	game.surfaces = Vector2(0, 1)
+	game.speed = 60
+	for i in 360:
+		game._view(TICK)
+	var first_layer: Vector2 = cockpit.lens.get_shader_parameter("lens_dirt") - cockpit.lens_shed
+	assert(first_layer.y > 1 and first_layer.x < 1)
+	for i in 360:
+		game._view(TICK)
+	var deposited: Vector2 = cockpit.lens_dirt
+	var shed: Vector2 = cockpit.lens_shed
+	var buildup := deposited - shed
+	assert(buildup.y > first_layer.y and buildup.x < 1)
+	game.speed = 0
+	game.surfaces = Vector2.ZERO
+	game._view(TICK)
+	assert(cockpit.lens_dirt == deposited and cockpit.lens_shed == shed)
+	game.speed = game.MAX_SPEED * 0.5
+	for i in 600:
+		game._view(TICK)
+	var at_half_speed: Vector2 = cockpit.lens_dirt - cockpit.lens_shed
+	assert(at_half_speed.y < buildup.y)
+	cockpit.lens_dirt = deposited
+	cockpit.lens_shed = shed
+	game.speed = game.MAX_SPEED
+	for i in 600:
+		game._view(TICK)
+	var remaining: Vector2 = cockpit.lens_dirt - cockpit.lens.get_shader_parameter("lens_shed")
+	assert(remaining.y > 0 and remaining.y < at_half_speed.y)
+
 	game._reset()
-	assert(game.cockpit.lens_dirt == Vector2.ZERO)
+	assert(cockpit.lens_dirt == Vector2.ZERO and cockpit.lens_shed == Vector2.ZERO)
 	game.state = game.State.RACING
 	game.speed = 60
 	game.lane = game.track.wall(0) - 1.08
@@ -151,12 +180,37 @@ func _run() -> void:
 	game._advance(TICK, 1, 0)
 	assert(game.impact > 0 and game.speed < lead.speed)
 	assert(lead.distance - game.distance > 4.1)
+	assert(game.traffic.is_empty())
 	await process_frame
+
+	# Clear the field just before the lap line. The next pack is on the following lap.
+	game._reset()
+	game.state = game.State.RACING
+	game.distance = game.track.length - 100
+	game.speed = 80
+	for r in game.rivals:
+		r.distance += game.distance - 300
+	game._advance(TICK, 1, 0)
+	assert(game.place == 1 and game.traffic.size() in [1, 2, 3])
+	var backmarker = game.traffic.front()
+	var start: float = backmarker.distance
+	assert(start > game.track.length and backmarker.speed < game.speed)
+	game._advance(TICK, 1, 0)
+	assert(backmarker.distance > start and game.place == 1)
+	game.distance = backmarker.distance - 4.15
+	game.lane = backmarker.lane
+	game._advance(TICK, 1, 0)
+	assert(game.impact > 0 and game.speed < backmarker.speed and game.place == 1)
+	game.distance = game.traffic.back().distance + 50
+	game._advance(TICK, 1, 0)
+	assert(backmarker.car.is_queued_for_deletion())
+	assert(not game.traffic.is_empty() and game.traffic.front().distance > game.distance)
 
 	game.distance = game.track.length * game.LAPS - 0.1
 	game._advance(TICK, 1, 0)
 	assert(game.state == game.State.FINISHED)
 	game._reset()
+	assert(game.traffic.is_empty())
 	assert(game.state == game.State.READY and game.distance == 0 and game.impact == 0)
 	assert(game.place == game.rivals.size() + 1)
 

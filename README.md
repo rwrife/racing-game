@@ -1,8 +1,8 @@
 # Slipstream 96
 
-**[Play in your browser](https://rwrife.github.io/racing-game/?play)** · [Watch the widescreen gameplay clip](https://rwrife.github.io/racing-game/media/onboard.mp4?v=530528d7) · [Original prompt](#original-prompt)
+**[Play in your browser](https://rwrife.github.io/racing-game/?play)** · [Watch the widescreen gameplay clip](https://rwrife.github.io/racing-game/media/onboard.mp4?v=2bd47d80) · [Original prompt](#original-prompt)
 
-An open-wheel arcade racer seen from just above the driver's helmet. Start ninth, pass eight rivals and complete two laps of a 4.43 km circuit. The challenge behind the game was to make a live, steerable race look like a grainy onboard recording.
+An open-wheel arcade racer seen from just above the driver's helmet. Start ninth, pass eight rivals and weave through slower traffic over two laps of a 4.43 km circuit. The challenge behind the game was to make a live, steerable race look like a grainy onboard recording.
 
 Built in **Godot 4.8** with GitHub Copilot using **Astra 6.3** (GPT-6.3 Astra).
 
@@ -44,7 +44,9 @@ Use a browser with WebGL 2 and WebAssembly. The timing display is hidden by defa
 
 The car follows the general direction of the circuit and limits speed through corners. Steer into bends to counter drift and brake to tighten your line. Listen for the tires starting to squeal under heavy braking or cornering. A collision pushes the car back immediately, but the camera absorbs the hit more gradually.
 
-Try putting just one wheel over the white line. A raised kerb kicks that wheel up; loose ground slows the car, rattles under the tire and sprays grit from that side. Dirt wears off the slicks after you return to asphalt. A few specks stay on the lens until you restart. [See and hear it in the 13-second onboard clip](https://rwrife.github.io/racing-game/media/onboard.mp4?v=530528d7).
+Once you take the lead, you'll catch slower cars traveling alone or in groups of two or three. Their pace, spacing and liveries vary each race. These backmarkers can make contact and cost you time, but only the original eight rivals count toward your position.
+
+Try putting just one wheel over the white line. A raised kerb kicks that wheel up; loose ground slows the car, rattles under the tire and sprays grit from that side. Fresh specks pile up on the lens while airflow pushes older marks outward and carries them away. They clear faster at speed and stay put when stopped. Restarting cleans the lens. [See and hear it in the 13-second onboard clip](https://rwrife.github.io/racing-game/media/onboard.mp4?v=2bd47d80).
 
 ## How the onboard view works
 
@@ -57,7 +59,7 @@ The game renders the race in real time. It does **not** play video behind the co
 | Steering | [cockpit.gd](cockpit.gd) anchors the gloves to the turning wheel. As a wrist rolls over the rim, the fingers come into view without a crossfade. The sleeves pivot from the cuffs toward fixed elbows. |
 | Suspension and road | Each front wheel moves six links between its hub and fixed chassis mounts. [suspension.gdshader](suspension.gdshader) shades their rounded steel surfaces and smooths the edges and highlights. [road.gdshader](road.gdshader) adds wear, patches and rubber buildup. [speed.gdshader](speed.gdshader) places shadows under the moving tires, and [rubber.gdshader](rubber.gdshader) handles flex and dirt pickup. |
 | Helmet | [helmet.gd](helmet.gd) renders a shaped 3D shell through a second camera with the same perspective. The helmet turns into bends and tips forward under braking. During steady driving, the driver occasionally checks either mirror or the gauges without turning the player's view. [crown.gdshader](crown.gdshader) uses the reflected sky direction, surface wear and track shadows to light the paint. [near_focus.gdshader](near_focus.gdshader) softens the close silhouette. |
-| Camera | [lens.gdshader](lens.gdshader) combines wide-angle distortion, exposure, bloom, chromatic aberration, backlit foliage, film grain and dirt fixed to the lens. |
+| Camera | [lens.gdshader](lens.gdshader) combines wide-angle distortion, exposure, bloom, chromatic aberration, backlit foliage and film grain. It layers grit on each side of the lens and moves the oldest flecks outward as air flows over the camera. |
 
 ## Run from source
 
@@ -76,7 +78,7 @@ Run the regression checks from the project root:
 godot --headless --script tests/race_test.gd
 ```
 
-These exercise steering and hand movement, suspension travel over kerbs, braking, multi-touch input, contact with rivals and barriers, camera motion, one-sided debris, tire audio, pause, finish and restart.
+These exercise steering and hand movement, suspension travel over kerbs, braking, multi-touch input, collisions, backmarker traffic and scoring across laps, camera motion, one-sided lens buildup and clearing at speed, tire audio, pause, finish and restart.
 
 ## Build and publish
 

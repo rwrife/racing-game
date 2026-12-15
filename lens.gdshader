@@ -1,7 +1,8 @@
 shader_type canvas_item;
 uniform sampler2D screen : hint_screen_texture, filter_linear_mipmap, repeat_disable;
-uniform sampler2D spatter : filter_linear_mipmap, repeat_disable;
+uniform sampler2D spatter : filter_linear_mipmap, repeat_enable;
 uniform vec2 lens_dirt;
+uniform vec2 lens_shed;
 uniform float exposure = 1.0;
 uniform float clock;
 
@@ -51,12 +52,25 @@ void fragment() {
 	c = mix(vec3(dot(c,vec3(0.28,0.57,0.15))),c,0.91);
 	c = (c-0.32)*1.04 + vec3(0.323,0.319,0.327);
 	c *= exposure*(1.0-0.175*r2*r2);
-	// Marks stay on the lens, not the distorted road. Green sets each fleck's arrival.
-	vec3 fleck = texture(spatter, SCREEN_UV).rgb;
-	float dose = mix(lens_dirt.x, lens_dirt.y, smoothstep(0.39,0.61,SCREEN_UV.x));
-	float coverage = fleck.r * smoothstep(fleck.g, fleck.g + 0.036, dose);
-	vec3 grit = vec3(0.19,0.14,0.09) * fleck.b + glow * 0.24;
-	c = mix(c, grit, coverage * 0.76);
+	// Green orders marks within a layer. Wind pushes the oldest outward before they lift off.
+	float side = step(0.5, SCREEN_UV.x);
+	float dose = mix(lens_dirt.x, lens_dirt.y, side);
+	float shed = mix(lens_shed.x, lens_shed.y, side);
+	for (float layer = floor(shed); layer < dose; layer += 1.0) {
+		float wind = max(0.0, shed - layer);
+		float slip = wind * (0.19 + 0.08 * sin(13.0 * SCREEN_UV.y + layer));
+		vec2 glass = vec2(mix(SCREEN_UV.x, 0.5, slip), SCREEN_UV.y);
+		if (mod(layer, 2.0) > 0.5) {
+			glass.x = 1.0 - glass.x;
+		}
+		float shift = 0.07 * (fract(0.5 + layer * 0.618034) - 0.5);
+		vec3 fleck = textureGrad(spatter, glass + vec2(shift, layer * 0.414214),
+				vec2(SCREEN_PIXEL_SIZE.x, 0.0), vec2(0.0, SCREEN_PIXEL_SIZE.y)).rgb;
+		float coverage = fleck.r * smoothstep(fleck.g, fleck.g + 0.036, dose - layer);
+		coverage *= 1.0 - smoothstep(fleck.g, fleck.g + 0.05, wind);
+		vec3 grit = vec3(0.19,0.14,0.09) * fleck.b + glow * 0.24;
+		c = mix(c, grit, coverage * 0.76);
+	}
 	float t = floor(clock*30.0);
 	float noise = grain(floor(uv/SCREEN_PIXEL_SIZE)+vec2(t,4.0*t));
 	float coarse = grain(floor(uv/SCREEN_PIXEL_SIZE*0.49)+vec2(t,3.0*t));

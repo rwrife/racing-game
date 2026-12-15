@@ -25,6 +25,7 @@ var rubber: Array[ShaderMaterial] = []
 var spray: Array[CPUParticles2D] = []
 var dirt := Vector2.ZERO
 var lens_dirt := Vector2.ZERO
+var lens_shed := Vector2.ZERO
 var wheel := Node2D.new()
 var gloves: Array[Sprite2D] = []
 var sleeves: Array[Sprite2D] = []
@@ -220,7 +221,7 @@ func update_view(dt: float, pace: float, steering: float, force: float, braking:
 			link.modulate = Color.WHITE.darkened(0.65 * shade)
 		var loose := maxf(0, surfaces[i])
 		dirt[i] = move_toward(dirt[i], loose, dt * pace * (3 if loose > 0 else 0.64))
-		lens_dirt[i] = minf(1.0, lens_dirt[i] + dt * pace * (0.0038 + 0.26 * loose))
+		lens_dirt[i] += dt * pace * (0.0038 + 0.26 * loose)
 		spray[i].position = tire.position + Vector2(side * 34, 86 - load * 6)
 		spray[i].initial_velocity_min = 240 + 430 * pace
 		spray[i].initial_velocity_max = 700 + 1170 * pace
@@ -231,10 +232,13 @@ func update_view(dt: float, pace: float, steering: float, force: float, braking:
 		var foot := tire.to_global(Vector2(side * 20, 98 - load * 6))
 		motion.set_shader_parameter("left_patch" if i == 0 else "right_patch", foot / get_viewport().get_visible_rect().size)
 		motion.set_shader_parameter("left_load" if i == 0 else "right_load", load)
+	# Advance the oldest surviving deposit with air pressure, without reusing old marks.
+	lens_shed = lens_shed.lerp(lens_dirt, 1.0 - exp(-dt * pace * pace * 0.038))
 	_steer(shade)
 	motion.set_shader_parameter("speed", pace)
 	motion.set_shader_parameter("steer", turn)
 	motion.set_shader_parameter("braking", braking)
 	lens.set_shader_parameter("clock", t)
 	lens.set_shader_parameter("lens_dirt", lens_dirt)
+	lens.set_shader_parameter("lens_shed", lens_shed)
 	lens.set_shader_parameter("exposure", 0.975 + 0.007 * sin(t * 9.4) - shade * 0.13 + 0.025 * impact)
