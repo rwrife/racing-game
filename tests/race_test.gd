@@ -1,6 +1,7 @@
 extends SceneTree
 
 const TICK := 1.0 / 60.0
+const Touch = preload("res://touch_controls.gd")
 
 
 func _initialize() -> void:
@@ -18,12 +19,25 @@ func _run() -> void:
 	assert(game.track.surface(0, 5.5) == 0)
 	var helmet: MeshInstance3D = game.cockpit.head
 	var resting_orientation := helmet.basis
+	var cockpit = game.cockpit
+	var hand: Sprite2D = cockpit.gloves[1]
+	var sleeve: Sprite2D = cockpit.sleeves[1]
+	var resting_wheel: Transform2D = cockpit.wheel.transform
+	var resting_grip := hand.position
+	var cuff_end := Vector2(0, sleeve.region_rect.size.y)
+	var resting_elbow := resting_wheel * sleeve.transform * cuff_end
 	game.state = game.State.RACING
 	game.speed = 64
 	for i in 24:
 		game._advance(TICK, 1, -1)
 		game._view(TICK)
 	assert(game.lane < -1.5 and game.speed > 64)
+	assert(helmet.basis.z.x > resting_orientation.z.x)
+	assert(hand.position == resting_grip)
+	assert((cockpit.wheel.transform * hand.position).y < (resting_wheel * resting_grip).y)
+	assert(hand.get_rect().has_point(hand.to_local(sleeve.global_position)))
+	var elbow: Vector2 = cockpit.wheel.transform * sleeve.transform * cuff_end
+	assert(elbow.is_equal_approx(resting_elbow))
 	game._sound()
 	assert(game.skid.volume_linear > 0.1 and game.gravel.volume_linear == 0)
 	var accelerating_z := helmet.position.z
@@ -39,6 +53,7 @@ func _run() -> void:
 
 	game._reset()
 	assert(helmet.basis.is_equal_approx(resting_orientation))
+	assert(cockpit.wheel.transform.is_equal_approx(resting_wheel))
 	game.state = game.State.RACING
 	game.distance = bend - 2.24
 	game.speed = 45
@@ -105,7 +120,41 @@ func _run() -> void:
 	game._reset()
 	assert(game.state == game.State.READY and game.distance == 0 and game.impact == 0)
 	assert(game.place == game.rivals.size() + 1)
+
+	game.touch = Touch.new()
+	game.hud.queue_redraw()
+	await process_frame
+	await process_frame
+	var pedal := InputEventScreenTouch.new()
+	pedal.index = 4
+	pedal.pressed = true
+	pedal.position = game.touch.buttons[Touch.Action.GAS].get_center()
+	game._input(pedal)
+	var steer := InputEventScreenTouch.new()
+	steer.index = 7
+	steer.pressed = true
+	steer.position = game.touch.buttons[Touch.Action.LEFT].get_center()
+	game._input(steer)
+	game._physics_process(TICK)
+	assert(game.state == game.State.RACING and game.speed > 58 and game.steering < 0)
+	var slide := InputEventScreenDrag.new()
+	slide.index = pedal.index
+	slide.position = game.touch.buttons[Touch.Action.BRAKE].get_center()
+	game._input(slide)
+	game._physics_process(TICK)
+	assert(game.brake == 1 and game.steering < 0 and not game.touch.held(Touch.Action.GAS))
+	pedal.canceled = true
+	game._input(pedal)
+	game._physics_process(TICK)
+	assert(game.brake == 0 and game.steering < 0)
+	game.notification(Node.NOTIFICATION_APPLICATION_FOCUS_OUT)
+	assert(game.state == game.State.PAUSED)
+	game._pause()
+	game._input(slide)
+	for i in 4:
+		game._physics_process(TICK)
+	assert(game.brake == 0 and game.steering == 0)
 	game.queue_free()
 	await create_timer(0.4).timeout
-	print("Steering, braking, tire feedback, lens dirt, impacts, finish and restart passed.")
+	print("Steering, braking, multi-touch, tire feedback, lens dirt, impacts, finish and restart passed.")
 	quit()

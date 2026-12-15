@@ -3,6 +3,7 @@ extends Node3D
 const Circuit = preload("res://circuit.gd")
 const Formula = preload("res://formula.gd")
 const Cockpit = preload("res://cockpit.gd")
+const Touch = preload("res://touch_controls.gd")
 const LAPS := 2
 const MAX_SPEED := 84.0
 const GRID := [14.0, 29.0, 40.0, 54.0, 73.0, 87.0, 98.0, 112.0]
@@ -22,6 +23,7 @@ var cockpit := Cockpit.new()
 var rivals: Array[Rival] = []
 var clouds: Array[CPUParticles3D] = []
 var hud := Control.new()
+var touch: Touch
 var motor := AudioStreamPlayer.new()
 var wind := AudioStreamPlayer.new()
 var skid := AudioStreamPlayer.new()
@@ -65,6 +67,9 @@ func _ready() -> void:
 	overlay.add_child(hud)
 	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	hud.draw.connect(_draw_hud)
+	if OS.has_feature("web") and DisplayServer.is_touchscreen_available():
+		touch = Touch.new()
+		hud.resized.connect(touch.clear)
 	_audio(motor, preload("res://audio/motor.wav"))
 	_audio(wind, preload("res://audio/air.wav"))
 	_audio(skid, preload("res://audio/slide.wav"))
@@ -87,7 +92,6 @@ func _environment() -> void:
 	env.fog_density = 0.00052
 	env.fog_sky_affect = 0.0
 	camera.environment = env
-	camera.fov = 65
 	camera.near = 0.075
 	camera.far = 680
 	add_child(camera)
@@ -133,6 +137,8 @@ func _exit_tree() -> void:
 
 
 func _reset() -> void:
+	if touch:
+		touch.clear()
 	state = State.READY
 	distance = 0
 	lane = 0
@@ -174,6 +180,16 @@ func _reset() -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if touch and (event is InputEventScreenTouch or event is InputEventScreenDrag):
+		match touch.handle(event):
+			Touch.Action.PAUSE, Touch.Action.RESUME:
+				_pause()
+			Touch.Action.RESTART:
+				_reset()
+			Touch.Action.TIMING:
+				show_times = not show_times
+		hud.queue_redraw()
+		return
 	if not event.is_pressed() or event.is_echo():
 		return
 	if event is InputEventKey:
@@ -199,6 +215,8 @@ func _input(event: InputEvent) -> void:
 
 
 func _pause() -> void:
+	if touch:
+		touch.clear()
 	if state == State.RACING:
 		state = State.PAUSED
 	elif state == State.PAUSED:
@@ -212,8 +230,12 @@ func _pause() -> void:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and state == State.RACING:
-		_pause()
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT or (touch and what == NOTIFICATION_WM_WINDOW_FOCUS_OUT):
+		if state == State.RACING:
+			_pause()
+		elif touch:
+			touch.clear()
+			hud.queue_redraw()
 
 
 func _physics_process(dt: float) -> void:
@@ -223,6 +245,11 @@ func _physics_process(dt: float) -> void:
 	brake = float(Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN) or Input.is_key_pressed(KEY_SPACE))
 	var right := Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)
 	var left := Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT)
+	if touch:
+		gas = maxf(gas, float(touch.held(Touch.Action.GAS)))
+		brake = maxf(brake, float(touch.held(Touch.Action.BRAKE)))
+		right = right or touch.held(Touch.Action.RIGHT)
+		left = left or touch.held(Touch.Action.LEFT)
 	var axis := float(right) - float(left)
 	var pads := Input.get_connected_joypads()
 	if not pads.is_empty():
@@ -302,6 +329,8 @@ func _advance(dt: float, gas: float, axis: float) -> void:
 	_tire_sound(dt, curve)
 	if distance >= LAPS * track.length:
 		state = State.FINISHED
+		if touch:
+			touch.clear()
 		hud.queue_redraw()
 	elif show_times:
 		hud.queue_redraw()
@@ -415,22 +444,33 @@ func _draw_hud() -> void:
 	var mid := hud.size.x * 0.5
 	var ink := Color("10121ce8")
 	var gold := Color("ffcc46")
+	if touch:
+		if state == State.READY or state == State.RACING:
+			touch.draw_driving(hud, state == State.RACING, show_times)
+		else:
+			touch.draw_menu(hud, state == State.PAUSED)
+		touch.fit_overlay(hud)
 	if state == State.RACING:
 		if show_times:
 			var lap := mini(LAPS, 1 + int(distance / track.length))
-			var text := "P%d / %d     LAP %d / %d     %03d km/h     %s" % [
-					place, rivals.size() + 1, lap, LAPS, roundi(speed * 3.6), _time()]
+			var format := "P%d / %d     LAP %d / %d     %03d km/h     %s"
+			if touch:
+				format = "P%d/%d   LAP %d/%d   %03d km/h   %s"
+			var text := format % [place, rivals.size() + 1, lap, LAPS, roundi(speed * 3.6), _time()]
 			hud.draw_rect(Rect2(mid - 218, 19, 436, 36), ink)
-			hud.draw_string(font, Vector2(mid - 218, 44), text, HORIZONTAL_ALIGNMENT_CENTER, 436, 18, gold)
+			hud.draw_string(font, Vector2(mid - 218, 44), text, HORIZONTAL_ALIGNMENT_CENTER,
+					436, 22 if touch else 18, gold)
 		return
 	var title := "SLIPSTREAM   /   96"
 	var tip := "W  THROTTLE      A / D  STEER      S  BRAKE      TAB  TIMING"
+	if touch:
+		tip = "HOLD GAS TO START      /      ARROWS TO STEER"
 	if state == State.PAUSED:
 		title = "PAUSED    /    " + _time()
-		tip = "ESC  RESUME      R  RESTART      F  FULLSCREEN"
+		tip = "TAP RESUME TO CONTINUE" if touch else "ESC  RESUME      R  RESTART      F  FULLSCREEN"
 	elif state == State.FINISHED:
 		title = "FINISH    /    P%d    /    %s" % [place, _time()]
-		tip = "R  RACE AGAIN"
+		tip = "TAP RACE AGAIN TO RESTART" if touch else "R  RACE AGAIN"
 	hud.draw_rect(Rect2(mid - 274, 39, 548, 94), ink)
 	hud.draw_rect(Rect2(mid - 274, 39, 5, 94), gold)
 	hud.draw_string(font, Vector2(mid - 270, 84), title, HORIZONTAL_ALIGNMENT_CENTER, 540, 31, gold)

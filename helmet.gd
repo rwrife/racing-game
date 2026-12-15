@@ -8,13 +8,33 @@ var previous_speed := 0.0
 var ambient_shadow := 0.0
 
 
-func attach(camera: Camera3D, overlay: CanvasLayer) -> void:
+func _shell() -> ArrayMesh:
 	var shell := SphereMesh.new()
-	shell.radius = 0.142
-	shell.height = 0.292
+	shell.radius = 1
+	shell.height = 2
 	shell.radial_segments = 96
 	shell.rings = 48
-	mesh = shell
+	var data := shell.get_mesh_arrays()
+	var vertices: PackedVector3Array = data[Mesh.ARRAY_VERTEX]
+	var coating: PackedVector2Array = data[Mesh.ARRAY_TEX_UV]
+	for i in vertices.size():
+		var p := vertices[i]
+		# Keep the webbing on the shell, independent of the new surface normals.
+		coating[i] = Vector2(p.x, -p.y) * (2.88 / (3.10 - p.z))
+		var width := 0.131 + 0.006 * p.y * p.y
+		var depth := 0.131 + 0.014 * p.x * p.x
+		vertices[i] = p * Vector3(width, 0.152, depth)
+	data[Mesh.ARRAY_VERTEX] = vertices
+	data[Mesh.ARRAY_TEX_UV] = coating
+	data[Mesh.ARRAY_TANGENT] = null
+	var surface := SurfaceTool.new()
+	surface.create_from_arrays(data)
+	surface.generate_normals()
+	return surface.commit()
+
+
+func attach(camera: Camera3D, overlay: CanvasLayer) -> void:
+	mesh = _shell()
 	var finish := ShaderMaterial.new()
 	finish.shader = preload("res://crown.gdshader")
 	finish.set_shader_parameter("coating", preload("res://art/crown.png"))
@@ -66,9 +86,12 @@ func ride(camera: Camera3D, dt: float, speed: float, turn: float, bump: Vector2,
 	load = load.lerp(Vector2(turn, deceleration), 1.0 - exp(-dt * 5.4))
 	ambient_shadow = lerpf(ambient_shadow, shade, 1.0 - exp(-dt * 12.0))
 	var lean := clampf(load.x, -1.0, 1.0)
+	var tuck := clampf(load.y + 0.63 * lean * lean, -0.10, 1.0)
 	var spring := Vector3(bump.x, -bump.y, 0) * 0.00035
-	position = Vector3(-0.004 - 0.011 * lean + 0.009 * jolt, -0.226 + load.y * 0.005,
-			-0.374 - load.y * 0.009) + spring
-	basis = Basis(Vector3.RIGHT, -0.61 - 0.054 * load.y) * Basis(Vector3.BACK, -0.21 * lean - jolt * 0.046)
+	position = Vector3(-0.006 - 0.013 * lean + 0.005 * jolt, -0.225 + tuck * 0.010,
+			-0.374 - tuck * 0.018) + spring
+	var pitch := Basis(Vector3.RIGHT, -0.61 - 0.066 * tuck)
+	var roll := Basis(Vector3.BACK, -0.19 * lean - jolt * 0.029)
+	basis = pitch * roll * Basis(Vector3.UP, -0.22 * lean)
 	lens.global_transform = camera.global_transform
 	material_override.set_shader_parameter("shade", ambient_shadow)

@@ -368,7 +368,7 @@ func _ferris() -> void:
 
 
 func _landmarks() -> void:
-	var sponsors := [0, 1, 4, 2, 5, 4, 3]
+	var sponsors := [6, 1, 4, 2, 5, 4, 3]
 	for i in bridges.size():
 		_bridge(bridges[i], sponsors[i])
 	_stands(756, 21, -1, false)

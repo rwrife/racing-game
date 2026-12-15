@@ -3,7 +3,9 @@ extends CanvasLayer
 const SHADE := preload("res://art/shade.png")
 const SLICK := preload("res://art/slick.png")
 const BODY := preload("res://art/monocoque.png")
+const RIM := preload("res://art/steering.png")
 const GLOVE := preload("res://art/glove.png")
+const VERTICAL_FOV := 65.0
 
 var mount := Node2D.new()
 var wheels: Array[Sprite2D] = []
@@ -12,6 +14,9 @@ var spray: Array[CPUParticles2D] = []
 var dirt := Vector2.ZERO
 var lens_dirt := Vector2.ZERO
 var wheel := Node2D.new()
+var gloves: Array[Sprite2D] = []
+var sleeves: Array[Sprite2D] = []
+var grips: Array[Sprite2D] = []
 var head := preload("res://helmet.gd").new()
 var motion: ShaderMaterial
 var lens: ShaderMaterial
@@ -25,6 +30,8 @@ var shake := 0.0
 func _ready() -> void:
 	motion = _effect(preload("res://speed.gdshader"))
 	add_child(mount)
+	# Tall screens can see below the lower edge of the cockpit artwork.
+	mount.draw.connect(func(): mount.draw_rect(Rect2(-15, 919, 762, 220), Color("0e0b16")))
 	_sprite(mount, SHADE, Vector2(366, 805), Vector2(3.75, 3.2)).modulate.a = 0.84
 	for side in [-1, 1]:
 		var center := Vector2(366 + side * 293, 512 - side * 7)
@@ -40,12 +47,26 @@ func _ready() -> void:
 	for side in [-1, 1]:
 		spray.append(_tire_spray(side))
 	mount.add_child(wheel)
-	wheel.position = Vector2(366, 583)
+	wheel.position = Vector2(366, 580)
+	_sprite(wheel, RIM, Vector2.ZERO, Vector2(0.5, 0.5))
 	for side in [-1, 1]:
-		var glove := _sprite(wheel, GLOVE, Vector2(side * 76, -9), Vector2(0.86, 1.02))
+		var sleeve := _sprite(wheel, GLOVE, Vector2.ZERO)
+		sleeve.region_enabled = true
+		sleeve.region_rect = Rect2(0, 62, 112, 97)
+		sleeve.flip_h = side == 1
+		sleeve.offset = Vector2(-side * 11, 48.5)
+		sleeves.append(sleeve)
+		var glove := _sprite(wheel, GLOVE, Vector2(side * 76, -31))
+		glove.region_enabled = true
+		glove.region_rect = Rect2(0, 0, 112, 74)
 		glove.flip_h = side == 1
-		glove.offset.y = 40
-		glove.rotation = side * 0.55
+		glove.offset = Vector2(side * 6, 1)
+		gloves.append(glove)
+		# The upper rim passes in front of the curled fingertips at nine and three.
+		var grip := _sprite(wheel, RIM, Vector2(side * 72, -50), Vector2(0.5, 0.5))
+		grip.region_enabled = true
+		grip.region_rect = Rect2((grip.position + Vector2(84, 86)) * 2.0, Vector2(88, 80))
+		grips.append(grip)
 	head.attach(get_viewport().get_camera_3d(), self)
 	var copy := BackBufferCopy.new()
 	copy.copy_mode = BackBufferCopy.COPY_MODE_VIEWPORT
@@ -102,8 +123,38 @@ func _tire_spray(side: int) -> CPUParticles2D:
 
 func _resize() -> void:
 	var size := get_viewport().get_visible_rect().size
-	mount.scale = Vector2.ONE * size.y / 820.0 * 0.943
-	mount.position = size * 0.5
+	# Widen the road, helmet and cockpit together to keep the tires in portrait.
+	var zoom := clampf(size.aspect() / 0.72, 0.65, 1.0)
+	var camera := get_viewport().get_camera_3d()
+	camera.fov = rad_to_deg(2.0 * atan(tan(deg_to_rad(VERTICAL_FOV * 0.5)) / zoom))
+	head.lens.fov = camera.fov
+	mount.scale = Vector2.ONE * size.y / 820.0 * 0.943 * zoom
+	_position_mount()
+
+
+func _position_mount() -> void:
+	var center := get_viewport().get_visible_rect().size * 0.5 + bump * 0.65
+	mount.transform = Transform2D(-0.006 * lean + bump.x * 0.0009, mount.scale, 0.0,
+			center) * Transform2D(0.0, Vector2(-366, -410))
+
+
+func _steer(shade: float) -> void:
+	wheel.rotation = turn * 1.45
+	wheel.modulate = Color.WHITE.darkened(0.48 * shade)
+	for i in 2:
+		var side := 2 * i - 1
+		# The knuckles follow the rim. The cuffs hinge toward elbows fixed in the tub.
+		var glove := gloves[i]
+		glove.rotation = side * 0.24 - wheel.rotation * 0.69
+		var raised := clampf(-side * turn, 0.0, 1.0)
+		grips[i].modulate.a = 1.0 - smoothstep(0.08, 0.55, raised)
+		glove.scale.y = 0.65 + 0.31 * raised
+		var sleeve := sleeves[i]
+		sleeve.position = glove.transform * Vector2(side * 16, 29)
+		var elbow := Vector2(side * 122, 103).rotated(-wheel.rotation)
+		var reach := elbow - sleeve.position
+		sleeve.rotation = reach.angle() - PI * 0.5
+		sleeve.scale = Vector2(1.05, reach.length() / sleeve.region_rect.size.y)
 
 
 func update_view(dt: float, pace: float, steering: float, force: float, braking: float,
@@ -113,9 +164,7 @@ func update_view(dt: float, pace: float, steering: float, force: float, braking:
 	turn = lerpf(turn, steering, 1.0 - exp(-dt * 10.0))
 	shake = 0.14 + pace * 0.47 + rough * 1.4 + impact * 1.1
 	bump = Vector2(sin(t * 64.2) + 0.57 * sin(t * 117.0), cos(t * 78.1) + sin(t * 52.7)) * shake
-	mount.position = get_viewport().get_visible_rect().size * 0.5 + bump * 0.65
-	mount.transform = Transform2D(-0.006 * lean + bump.x * 0.0009, mount.scale, 0.0,
-			mount.position) * Transform2D(0.0, Vector2(-366, -410))
+	_position_mount()
 	for i in 2:
 		var side := 2 * i - 1
 		var tire := wheels[i]
@@ -140,7 +189,7 @@ func update_view(dt: float, pace: float, steering: float, force: float, braking:
 		var foot := tire.to_global(Vector2(side * 20, 98 - load * 6))
 		motion.set_shader_parameter("left_patch" if i == 0 else "right_patch", foot / get_viewport().get_visible_rect().size)
 		motion.set_shader_parameter("left_load" if i == 0 else "right_load", load)
-	wheel.rotation = turn * 1.45
+	_steer(shade)
 	motion.set_shader_parameter("speed", pace)
 	motion.set_shader_parameter("steer", turn)
 	motion.set_shader_parameter("braking", braking)

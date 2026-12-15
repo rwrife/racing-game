@@ -4,17 +4,11 @@ render_mode cull_back;
 uniform sampler2D coating : source_color, filter_linear_mipmap;
 uniform sampler2D weathering : filter_linear_mipmap;
 uniform float shade;
-varying vec3 local_normal;
-
-void vertex() {
-	local_normal = NORMAL;
-}
 
 void fragment() {
-	vec3 n = normalize(local_normal);
-	vec2 p = vec2(n.x,-n.y) * (2.88 / (3.10-n.z));
+	vec2 p = UV;
 	vec2 uv = 0.5+p*vec2(267.0/560.0,269.0/548.0);
-	float rim = p.y+0.343*p.x*p.x;
+	float rim = p.y+0.24*p.x*p.x-0.22;
 	float strap = smoothstep(-0.184,-0.164,rim)*(1.-smoothstep(0.036,0.06,rim));
 	float wear = texture(weathering,uv).r;
 	vec3 dye = texture(coating,uv).rgb;
@@ -24,17 +18,22 @@ void fragment() {
 	vec3 world_normal = mat3(INV_VIEW_MATRIX) * NORMAL;
 	vec3 reflection = mat3(INV_VIEW_MATRIX) * reflect(-VIEW,NORMAL);
 	float sky = smoothstep(0.0,0.95,world_normal.y);
-	vec3 sun = normalize(vec3(0.13,1.0,-0.21));
-	float cloud = smoothstep(0.31,1.0,dot(reflection,sun)) * smoothstep(0.48,0.91,world_normal.y);
-	cloud *= 1.0-0.58*wear;
+	vec3 sun = normalize(vec3(-0.48,1.0,-0.29));
+	// The sky rolls over the shoulders rather than forming a circular hotspot.
+	float shoulder = abs(NORMAL.x);
+	float cloud = smoothstep(0.12,0.86,reflection.y) * smoothstep(0.83,0.98,world_normal.y + 0.53*shoulder*shoulder);
+	cloud *= 0.62 + 0.38 * dot(reflection,sun);
+	float side = smoothstep(0.32,0.60,shoulder) * (1.0 - smoothstep(0.62,0.83,shoulder));
+	cloud += side * smoothstep(0.4,0.8,world_normal.y) * (0.34 + 0.20*reflection.x);
+	cloud *= (1.0-0.58*wear) * mix(0.32, 1.0, smoothstep(0.02,0.20,dye.r));
 	float edge = smoothstep(0.0,0.52,dot(NORMAL,VIEW));
-	float metal = (1.0-strap) * (1.0-0.74*shade);
-	dye *= mix(vec3(0.88,1.18,0.74),vec3(1.0),strap);
-	ALBEDO = dye * (0.21+0.54*sky) * (0.23+edge*0.77);
+	float metal = (1.0-strap) * (1.0-0.30*shade);
+	dye *= mix(vec3(0.79,1.03,0.40),vec3(1.0),strap);
+	ALBEDO = dye * (0.17+0.58*sky) * (0.23+edge*0.77);
 	ROUGHNESS = mix(0.36+wear*0.27,0.97,strap);
 	METALLIC = 0.54 * metal;
 	SPECULAR = 0.22 * metal;
-	EMISSION = (dye*(0.055+sky*0.24) + metal*vec3(0.46,0.40,0.37)*cloud)
+	EMISSION = (dye*(0.045+sky*0.23) + metal*vec3(0.44,0.33,0.26)*cloud)
 			* (0.2+edge*0.8) * (1.0-0.35*shade);
 	// Compatibility blends the near pass in display space, not linear light.
 	if (OUTPUT_IS_SRGB) {

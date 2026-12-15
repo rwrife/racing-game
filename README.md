@@ -14,7 +14,7 @@ Each clip shows the **supplied recording** on the left, an **earlier playable bu
 
 [![Three moving views of the approach to the overhead signs: source video, early build and current build](media/straight.webp)](https://rwrife.github.io/racing-game/media/straight.mp4)
 
-[Watch the 5-second comparison with sound](https://rwrife.github.io/racing-game/media/straight.mp4). Look at the tree edges against the sky, the tire contact patches and the lettering on the goggle strap.
+[Watch the 5-second comparison with sound](https://rwrife.github.io/racing-game/media/straight.mp4). Look at the tree edges against the sky, the tire contact patches and how low the goggle strap sits on the helmet. The first bridge now carries a fictional **Bramwick Lager** sign with a hop crest, faded paint and rain streaks.
 
 ### The Ferris wheel chicane
 
@@ -26,7 +26,11 @@ An independent AI critic compared 14 track locations and additional surface samp
 
 ## Driving
 
-Use a desktop browser with WebGL 2 and WebAssembly. Click the game to give it keyboard focus and enable sound, then hold **W** for a rolling start. The timing display is hidden by default so the view stays clear.
+Use a browser with WebGL 2 and WebAssembly. The timing display is hidden by default so the view stays clear.
+
+**Phone:** Hold **GAS** with your right thumb for a rolling start and steer with the arrows under your left thumb. Slide from **GAS** to **BRAKE** or between arrows without lifting. Tap **TIME** for position, lap, speed and elapsed time. The pause menu lets you resume or restart. Both orientations work; landscape gives you a wider view of the circuit.
+
+**Desktop:** Click the game to give it keyboard focus and enable sound, then hold **W** or the right trigger to start.
 
 | Action | Keyboard | Controller |
 | --- | --- | --- |
@@ -50,8 +54,8 @@ The game renders the race in real time. It does **not** play video behind the co
 | --- | --- |
 | Circuit and rivals | [circuit.gd](circuit.gd) builds a closed 3D course from a curve, with barriers, grandstands, trees and a Ferris wheel. [geometry.gd](geometry.gd) batches mesh surfaces by material. [formula.gd](formula.gd) builds the rival cars. |
 | Handling and sound | [race.gd](race.gd) tracks distance along the circuit, lateral drift, AI passing, impacts and per-wheel surface contact. Speed, braking and slip drive the synthesized engine, wind, squeal and gravel sounds. |
-| Cockpit and road | [cockpit.gd](cockpit.gd) animates wheel, suspension and glove layers adapted from the supplied footage. [road.gdshader](road.gdshader) adds wear, patches and rubber buildup. [speed.gdshader](speed.gdshader) places shadows under the moving tires, and [rubber.gdshader](rubber.gdshader) handles flex and dirt pickup. |
-| Helmet | [helmet.gd](helmet.gd) renders a 3D shell in the race world through a second camera with the same perspective. The strap and paint share a texture. A wear mask interrupts reflections, and [near_focus.gdshader](near_focus.gdshader) softens the close silhouette. |
+| Cockpit and road | [cockpit.gd](cockpit.gd) animates suspension, tire and glove layers adapted from the supplied footage. The steering rim turns with the hands, and the sleeves pivot from the wrists toward fixed elbows. [road.gdshader](road.gdshader) adds wear, patches and rubber buildup. [speed.gdshader](speed.gdshader) places shadows under the moving tires, and [rubber.gdshader](rubber.gdshader) handles flex and dirt pickup. |
+| Helmet | [helmet.gd](helmet.gd) shapes a narrower 3D shell and renders it through a second camera with the same perspective. The helmet turns into bends and tips forward under braking. The low strap and paint share fixed texture coordinates, while [crown.gdshader](crown.gdshader) uses the surface shape, wear and track shadows to move the reflections. [near_focus.gdshader](near_focus.gdshader) softens the close silhouette. |
 | Camera | [lens.gdshader](lens.gdshader) combines wide-angle distortion, exposure, bloom, chromatic aberration, backlit foliage, film grain and dirt fixed to the lens. |
 
 ## Run from source
@@ -71,7 +75,7 @@ Run the regression checks from the project root:
 godot --headless --script tests/race_test.gd
 ```
 
-These exercise steering, braking, contact with rivals and barriers, camera motion, one-sided debris, tire audio, pause, finish and restart.
+These exercise steering, braking, multi-touch input, contact with rivals and barriers, camera motion, one-sided debris, tire audio, pause, finish and restart.
 
 ## Build and publish
 

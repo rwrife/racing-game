@@ -2,7 +2,7 @@ shader_type canvas_item;
 render_mode unshaded, blend_premul_alpha;
 
 void fragment() {
-	if (UV.y < 0.57 || abs(UV.x-0.5) > 0.46) {
+	if (UV.y < 0.57) {
 		discard;
 	}
 	// Blur coverage with the shell so the rim picks up the background cleanly.
