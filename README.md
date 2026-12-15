@@ -1,6 +1,6 @@
 # Slipstream 96
 
-**[Play in your browser](https://rwrife.github.io/racing-game/)** · [Watch the widescreen gameplay clip](https://rwrife.github.io/racing-game/media/onboard.mp4) · [Original prompt](#original-prompt)
+**[Play in your browser](https://rwrife.github.io/racing-game/?play)** · [Watch the widescreen gameplay clip](https://rwrife.github.io/racing-game/media/onboard.mp4?v=530528d7) · [Original prompt](#original-prompt)
 
 An open-wheel arcade racer seen from just above the driver's helmet. Start ninth, pass eight rivals and complete two laps of a 4.43 km circuit. The challenge behind the game was to make a live, steerable race look like a grainy onboard recording.
 
@@ -12,21 +12,21 @@ Each clip shows the **supplied recording** on the left, an **earlier playable bu
 
 ### The straight
 
-[![Three moving views of the approach to the overhead signs: source video, early build and current build](media/straight.webp)](https://rwrife.github.io/racing-game/media/straight.mp4)
+[![Three moving views of the approach to the overhead signs: source video, early build and current build](media/straight.webp)](https://rwrife.github.io/racing-game/media/straight.mp4?v=ab974ba9)
 
-[Watch the 5-second comparison with sound](https://rwrife.github.io/racing-game/media/straight.mp4). About two seconds in, watch the markings on the gold helmet as the driver glances toward the right mirror. The sky reflection brightens as the car leaves the trees, but the low cloth strap stays matte. The first bridge carries a fictional **Bramwick Lager** sign with a hop crest, faded paint and rain streaks.
+[Watch the 5-second comparison with sound](https://rwrife.github.io/racing-game/media/straight.mp4?v=ab974ba9). About two seconds in, watch the markings on the gold helmet as the driver glances toward the right mirror. The sky reflection brightens as the car leaves the trees, but the low cloth strap stays matte. The first bridge carries a fictional **Bramwick Lager** sign with a hop crest, faded paint and rain streaks.
 
 ### The Ferris wheel chicane
 
-[![Source, early build and current build braking and turning through the Ferris wheel chicane](media/chicane.webp)](https://rwrife.github.io/racing-game/media/chicane.mp4)
+[![Source, early build and current build braking and turning through the Ferris wheel chicane](media/chicane.webp)](https://rwrife.github.io/racing-game/media/chicane.mp4?v=7ef8a481)
 
-[Watch the 8-second comparison with sound](https://rwrife.github.io/racing-game/media/chicane.mp4). The earlier helmet was a flat layer. In the current build, the driver briefly looks down at the gauges before braking. As the helmet leans into the turn, the highlight moves across the shell and the strap stays fixed to the paint.
+[Watch the 8-second comparison with sound](https://rwrife.github.io/racing-game/media/chicane.mp4?v=7ef8a481). The driver glances down at the gauges before braking. Watch the red gloves roll over the wheel as the car changes direction, then follow the highlights on the front suspension as each wheel moves.
 
 An independent AI critic compared 14 track locations and additional surface samples against the reference. Its subjective overall rating rose from 72% to 85% over six rounds. A later review of the 3D helmet and skyline changes rated those frames 86%. These are visual judgments, not pixel-similarity scores. The source still has richer gold reflections and less repetitive trackside scenery.
 
 ## Driving
 
-Use a browser with WebGL 2 and WebAssembly. The timing display is hidden by default so the view stays clear.
+Use a browser with WebGL 2 and WebAssembly. The timing display is hidden by default so the view stays clear. **Pause** to see the first eight characters of the running GitHub Pages commit. Reload the page after a deployment to start the new build.
 
 **Phone:** Hold **GAS** with your right thumb for a rolling start and steer with the arrows under your left thumb. Slide from **GAS** to **BRAKE** or between arrows without lifting. Tap **TIME** for position, lap, speed and elapsed time. The pause menu lets you resume or restart. Both orientations work; landscape gives you a wider view of the circuit.
 
@@ -44,7 +44,7 @@ Use a browser with WebGL 2 and WebAssembly. The timing display is hidden by defa
 
 The car follows the general direction of the circuit and limits speed through corners. Steer into bends to counter drift and brake to tighten your line. Listen for the tires starting to squeal under heavy braking or cornering. A collision pushes the car back immediately, but the camera absorbs the hit more gradually.
 
-Try putting just one wheel over the white line. A raised kerb kicks that wheel up; loose ground slows the car, rattles under the tire and sprays grit from that side. Dirt wears off the slicks after you return to asphalt. A few specks stay on the lens until you restart. [See and hear it in the 13-second onboard clip](https://rwrife.github.io/racing-game/media/onboard.mp4).
+Try putting just one wheel over the white line. A raised kerb kicks that wheel up; loose ground slows the car, rattles under the tire and sprays grit from that side. Dirt wears off the slicks after you return to asphalt. A few specks stay on the lens until you restart. [See and hear it in the 13-second onboard clip](https://rwrife.github.io/racing-game/media/onboard.mp4?v=530528d7).
 
 ## How the onboard view works
 
@@ -54,7 +54,8 @@ The game renders the race in real time. It does **not** play video behind the co
 | --- | --- |
 | Circuit and rivals | [circuit.gd](circuit.gd) builds a closed 3D course from a curve, with barriers, grandstands, trees and a Ferris wheel. [geometry.gd](geometry.gd) batches mesh surfaces by material. [formula.gd](formula.gd) builds the rival cars. |
 | Handling and sound | [race.gd](race.gd) tracks distance along the circuit, lateral drift, AI passing, impacts and per-wheel surface contact. Speed, braking and slip drive the synthesized engine, wind, squeal and gravel sounds. |
-| Cockpit and road | [cockpit.gd](cockpit.gd) animates suspension, tire and glove layers adapted from the supplied footage. The steering rim turns with the hands, and the sleeves pivot from the wrists toward fixed elbows. [road.gdshader](road.gdshader) adds wear, patches and rubber buildup. [speed.gdshader](speed.gdshader) places shadows under the moving tires, and [rubber.gdshader](rubber.gdshader) handles flex and dirt pickup. |
+| Steering | [cockpit.gd](cockpit.gd) anchors the gloves to the turning wheel. As a wrist rolls over the rim, the fingers come into view without a crossfade. The sleeves pivot from the cuffs toward fixed elbows. |
+| Suspension and road | Each front wheel moves six links between its hub and fixed chassis mounts. [suspension.gdshader](suspension.gdshader) shades their rounded steel surfaces and smooths the edges and highlights. [road.gdshader](road.gdshader) adds wear, patches and rubber buildup. [speed.gdshader](speed.gdshader) places shadows under the moving tires, and [rubber.gdshader](rubber.gdshader) handles flex and dirt pickup. |
 | Helmet | [helmet.gd](helmet.gd) renders a shaped 3D shell through a second camera with the same perspective. The helmet turns into bends and tips forward under braking. During steady driving, the driver occasionally checks either mirror or the gauges without turning the player's view. [crown.gdshader](crown.gdshader) uses the reflected sky direction, surface wear and track shadows to light the paint. [near_focus.gdshader](near_focus.gdshader) softens the close silhouette. |
 | Camera | [lens.gdshader](lens.gdshader) combines wide-angle distortion, exposure, bloom, chromatic aberration, backlit foliage, film grain and dirt fixed to the lens. |
 
@@ -75,7 +76,7 @@ Run the regression checks from the project root:
 godot --headless --script tests/race_test.gd
 ```
 
-These exercise steering, braking, multi-touch input, contact with rivals and barriers, camera motion, one-sided debris, tire audio, pause, finish and restart.
+These exercise steering and hand movement, suspension travel over kerbs, braking, multi-touch input, contact with rivals and barriers, camera motion, one-sided debris, tire audio, pause, finish and restart.
 
 ## Build and publish
 
@@ -91,7 +92,9 @@ python3 -m http.server 8000 --directory build/web
 
 Open [localhost:8000](http://localhost:8000/). Serve the files over HTTP rather than opening `index.html` directly. The web export uses Godot's Compatibility renderer and a single-threaded WebAssembly runtime, so it doesn't need cross-origin isolation headers.
 
-[The Pages workflow](.github/workflows/pages.yml) downloads and verifies the pinned editor and templates, exports the game, copies the comparison videos into `media/` on the site and deploys on pushes to `main`. To publish a fork, choose **Settings → Pages → Source → GitHub Actions**, run **Publish Slipstream 96**, and update the play and video links for your fork.
+[The Pages workflow](.github/workflows/pages.yml) verifies the pinned editor and templates, runs the regression checks and deploys the game and videos on pushes to `main`. The [launcher](.github/launch.html) requests a fresh `play.html` on each visit. Godot exports the game package, engine and audio files under commit-specific names so a browser can't mix builds.
+
+To publish a fork, choose **Settings → Pages → Source → GitHub Actions**, run **Publish Slipstream 96**, and update the play and video links for your fork.
 
 ### macOS
 

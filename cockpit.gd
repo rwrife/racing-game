@@ -5,10 +5,22 @@ const SLICK := preload("res://art/slick.png")
 const BODY := preload("res://art/monocoque.png")
 const RIM := preload("res://art/steering.png")
 const GLOVE := preload("res://art/glove.png")
+const GLOVE_SCALE := 1.0 / 3.0
+const RIM_SCALE := Vector2(0.5, 0.5)
 const VERTICAL_FOV := 65.0
+# Hub-local pickup, left and right chassis mounts, tube diameter in cockpit coordinates.
+const LINKS := [
+	[Vector2(67, 27), Vector2(221, 603), Vector2(510, 607), 6.8],
+	[Vector2(69, -26), Vector2(248, 564), Vector2(489, 562), 3.5],
+	[Vector2(65, 24), Vector2(265, 545), Vector2(469, 542), 5.0],
+	[Vector2(74, -40), Vector2(317, 486), Vector2(415, 482), 6.2],
+	[Vector2(68, -28), Vector2(311, 494), Vector2(428, 490), 5.6],
+	[Vector2(68, -26), Vector2(265, 541), Vector2(462, 539), 10.0],
+]
 
 var mount := Node2D.new()
 var wheels: Array[Sprite2D] = []
+var links: Array[Line2D] = []
 var rubber: Array[ShaderMaterial] = []
 var spray: Array[CPUParticles2D] = []
 var dirt := Vector2.ZERO
@@ -16,7 +28,7 @@ var lens_dirt := Vector2.ZERO
 var wheel := Node2D.new()
 var gloves: Array[Sprite2D] = []
 var sleeves: Array[Sprite2D] = []
-var grips: Array[Sprite2D] = []
+var grips: Array[Polygon2D] = []
 var head := preload("res://helmet.gd").new()
 var motion: ShaderMaterial
 var lens: ShaderMaterial
@@ -43,29 +55,47 @@ func _ready() -> void:
 		slick.material = mat
 		rubber.append(mat)
 		wheels.append(slick)
-	_sprite(mount, BODY, Vector2(366, 660))
+	var body := _sprite(mount, BODY, Vector2(366, 660))
+	var metal := ShaderMaterial.new()
+	metal.shader = preload("res://suspension.gdshader")
+	for i in 2:
+		for j in LINKS.size():
+			var spec: Array = LINKS[j]
+			var link := Line2D.new()
+			link.material = metal
+			link.texture_mode = Line2D.LINE_TEXTURE_STRETCH
+			link.width = spec[3] * 2.0
+			link.points = PackedVector2Array([Vector2.ZERO, spec[1 + i]])
+			mount.add_child(link)
+			if j == 0:
+				mount.move_child(link, body.get_index()) # Rear arm passes behind the mirror.
+			links.append(link)
 	for side in [-1, 1]:
 		spray.append(_tire_spray(side))
 	mount.add_child(wheel)
 	wheel.position = Vector2(366, 580)
-	_sprite(wheel, RIM, Vector2.ZERO, Vector2(0.5, 0.5))
+	_sprite(wheel, RIM, Vector2.ZERO, RIM_SCALE)
 	for side in [-1, 1]:
 		var sleeve := _sprite(wheel, GLOVE, Vector2.ZERO)
 		sleeve.region_enabled = true
-		sleeve.region_rect = Rect2(0, 62, 112, 97)
-		sleeve.flip_h = side == 1
-		sleeve.offset = Vector2(-side * 11, 48.5)
+		sleeve.region_rect = Rect2(0, 264, 288, 384)
+		sleeve.flip_h = side > 0
+		sleeve.offset.y = sleeve.region_rect.size.y * 0.5
 		sleeves.append(sleeve)
-		var glove := _sprite(wheel, GLOVE, Vector2(side * 76, -31))
+		var glove := _sprite(wheel, GLOVE, Vector2(side * 73, -39))
 		glove.region_enabled = true
-		glove.region_rect = Rect2(0, 0, 112, 74)
-		glove.flip_h = side == 1
-		glove.offset = Vector2(side * 6, 1)
+		glove.region_rect = Rect2(0, 0, 288, 264)
+		glove.flip_h = side > 0
 		gloves.append(glove)
-		# The upper rim passes in front of the curled fingertips at nine and three.
-		var grip := _sprite(wheel, RIM, Vector2(side * 72, -50), Vector2(0.5, 0.5))
-		grip.region_enabled = true
-		grip.region_rect = Rect2((grip.position + Vector2(84, 86)) * 2.0, Vector2(88, 80))
+		var grip := Polygon2D.new()
+		grip.texture = RIM
+		# Rounded end of the visible rim where it enters the curled fingers.
+		grip.polygon = PackedVector2Array([
+			Vector2(51, -50), Vector2(67, -10), Vector2(73, -3), Vector2(79, 0),
+			Vector2(84, 0), Vector2(90, -3), Vector2(97, -13), Vector2(95, -50),
+		])
+		grip.antialiased = true
+		wheel.add_child(grip)
 		grips.append(grip)
 	head.attach(get_viewport().get_camera_3d(), self)
 	var copy := BackBufferCopy.new()
@@ -141,20 +171,27 @@ func _position_mount() -> void:
 func _steer(shade: float) -> void:
 	wheel.rotation = turn * 1.45
 	wheel.modulate = Color.WHITE.darkened(0.48 * shade)
+	var rim_uv := Transform2D(0, Vector2.ONE / RIM_SCALE, 0, RIM.get_size() * 0.5)
 	for i in 2:
 		var side := 2 * i - 1
 		# The knuckles follow the rim. The cuffs hinge toward elbows fixed in the tub.
 		var glove := gloves[i]
-		glove.rotation = side * 0.24 - wheel.rotation * 0.69
-		var raised := clampf(-side * turn, 0.0, 1.0)
-		grips[i].modulate.a = 1.0 - smoothstep(0.08, 0.55, raised)
-		glove.scale.y = 0.65 + 0.31 * raised
+		glove.rotation = side * 0.16 - wheel.rotation * 0.67
+		var roll := smoothstep(0.03, 0.60, -side * turn)
+		glove.scale = Vector2(0.80 + 0.18 * roll, 0.70 + 0.30 * roll) * GLOVE_SCALE
+		glove.offset.y = 60 - 30 * roll
+		glove.self_modulate = Color.WHITE.darkened(0.12 * (1.0 - roll))
+		# Move the occlusion boundary, keeping the suede aligned with the wheel.
+		var grip := grips[i]
+		var angle := -side * (0.445 + 0.52 * roll)
+		grip.transform = Transform2D(angle, Vector2(side, 1), 0, Vector2.ZERO)
+		grip.uv = rim_uv * grip.transform * grip.polygon
 		var sleeve := sleeves[i]
-		sleeve.position = glove.transform * Vector2(side * 16, 29)
+		sleeve.position = glove.transform * (glove.offset + Vector2(side * 12, 21))
 		var elbow := Vector2(side * 122, 103).rotated(-wheel.rotation)
 		var reach := elbow - sleeve.position
 		sleeve.rotation = reach.angle() - PI * 0.5
-		sleeve.scale = Vector2(1.05, reach.length() / sleeve.region_rect.size.y)
+		sleeve.scale = Vector2(GLOVE_SCALE, reach.length() / sleeve.region_rect.size.y)
 
 
 func update_view(dt: float, pace: float, steering: float, force: float, braking: float,
@@ -176,6 +213,11 @@ func update_view(dt: float, pace: float, steering: float, force: float, braking:
 		tire.rotation = turn * 0.083 - side * 0.012
 		tire.position.y = 512 - side * 7 + travel
 		tire.scale = Vector2(1.0 - turn * side * 0.047 + load * 0.024, 1.0 - load * 0.039)
+		for j in LINKS.size():
+			var hub: Vector2 = LINKS[j][0]
+			var link := links[i * LINKS.size() + j]
+			link.set_point_position(0, tire.transform * Vector2(-side * hub.x, hub.y))
+			link.modulate = Color.WHITE.darkened(0.65 * shade)
 		var loose := maxf(0, surfaces[i])
 		dirt[i] = move_toward(dirt[i], loose, dt * pace * (3 if loose > 0 else 0.64))
 		lens_dirt[i] = minf(1.0, lens_dirt[i] + dt * pace * (0.0038 + 0.26 * loose))

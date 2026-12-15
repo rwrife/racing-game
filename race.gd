@@ -477,3 +477,9 @@ func _draw_hud() -> void:
 	hud.draw_rect(Rect2(mid - 274, 39, 5, 94), gold)
 	hud.draw_string(font, Vector2(mid - 270, 84), title, HORIZONTAL_ALIGNMENT_CENTER, 540, 31, gold)
 	hud.draw_string(font, Vector2(mid - 270, 114), tip, HORIZONTAL_ALIGNMENT_CENTER, 540, 16)
+	if state == State.PAUSED and OS.has_feature("web"):
+		var revision: String = ProjectSettings.get_setting("application/config/version", "")
+		if not revision.is_empty():
+			hud.draw_rect(Rect2(mid - 85, 133, 170, 30), ink)
+			hud.draw_string(font, Vector2(mid - 85, 154), "BUILD  " + revision.left(8),
+					HORIZONTAL_ALIGNMENT_CENTER, 170, 16, gold)

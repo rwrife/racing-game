@@ -21,6 +21,8 @@ func _run() -> void:
 	var resting_orientation := helmet.basis
 	var cockpit = game.cockpit
 	var hand: Sprite2D = cockpit.gloves[1]
+	var grip: Polygon2D = cockpit.grips[1]
+	assert(Geometry2D.is_point_in_polygon(hand.position, grip.transform * grip.polygon))
 	var sleeve: Sprite2D = cockpit.sleeves[1]
 	var resting_wheel: Transform2D = cockpit.wheel.transform
 	var resting_grip := hand.position
@@ -31,9 +33,11 @@ func _run() -> void:
 	for i in 24:
 		game._advance(TICK, 1, -1)
 		game._view(TICK)
+		assert(grip.modulate.a == 1 and hand.modulate.a == 1 and hand.self_modulate.a == 1)
 	assert(game.lane < -1.5 and game.speed > 64)
 	assert(helmet.basis.z.x > resting_orientation.z.x)
 	assert(hand.position == resting_grip)
+	assert(not Geometry2D.is_point_in_polygon(hand.position, grip.transform * grip.polygon))
 	assert((cockpit.wheel.transform * hand.position).y < (resting_wheel * resting_grip).y)
 	assert(hand.get_rect().has_point(hand.to_local(sleeve.global_position)))
 	var elbow: Vector2 = cockpit.wheel.transform * sleeve.transform * cuff_end
@@ -80,6 +84,11 @@ func _run() -> void:
 	assert(glance_frames < 3 * 60 and helmet.basis.z.is_equal_approx(forward))
 
 	game._reset()
+	var tire: Sprite2D = cockpit.wheels[1]
+	var arm: Line2D = cockpit.links.back()
+	var wheel_end := arm.get_point_position(0)
+	var hub := tire.transform.affine_inverse() * wheel_end
+	var chassis := arm.get_point_position(1)
 	game.state = game.State.RACING
 	game.distance = bend - 2.24
 	game.speed = 45
@@ -87,9 +96,13 @@ func _run() -> void:
 	game._advance(TICK, 1, 0)
 	game._view(TICK)
 	assert(game.surfaces.y < 0 and not game.cockpit.spray[1].emitting)
+	assert(arm.get_point_position(0).y < wheel_end.y)
+	assert(arm.get_point_position(0).is_equal_approx(tire.transform * hub))
+	assert(arm.get_point_position(1) == chassis)
 	assert(game.cockpit.lens_dirt.x == game.cockpit.lens_dirt.y)
 
 	game._reset()
+	assert(arm.get_point_position(0).is_equal_approx(wheel_end))
 	game.state = game.State.RACING
 	game.speed = 54
 	game.lane = 6.3

@@ -34,11 +34,24 @@ jobs:
           mkdir -p "$templates"
           unzip -qj templates.tpz templates/web_nothreads_release.zip -d "$templates"
       - name: Import and export the game
+        shell: bash
         run: |
+          awk '{print} /^\[application\]$/ {print "config/version=\"" ENVIRON["GITHUB_SHA"] "\""}' project.godot > "$RUNNER_TEMP/project.godot"
+          mv "$RUNNER_TEMP/project.godot" project.godot
           godot --headless --import
+          godot --headless --script tests/race_test.gd --quit-after 180 | tee "$RUNNER_TEMP/race-test.log"
+          grep -q 'finish and restart passed' "$RUNNER_TEMP/race-test.log"
           mkdir -p build/web/media
-          godot --headless --export-release Web build/web/index.html
           cp media/*.mp4 build/web/media/
+          cp .github/launch.html build/web/index.html
+          game="game-${GITHUB_SHA}"
+          godot --headless --export-release Web "build/web/$game.html"
+          cd build/web
+          # Keep reloads and bookmarks pointed at the launcher, not a cached export.
+          sed 's|</head>|<script>history.replaceState(null, "", "./");</script>&|' "$game.html" > play.html
+          grep -Fq "$game.pck" play.html
+          test -s "$game.pck"
+          test -s "$game.wasm"
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: build/web
