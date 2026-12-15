@@ -385,7 +385,9 @@ func _view(dt: float) -> void:
 	var roll := cockpit.lean * 0.026 + bump.x * 0.0014 - kick * 0.023
 	camera.transform = frame * Transform3D(Basis.from_euler(Vector3(tilt, yaw, roll)),
 			Vector3(lane + camera_offset + 0.012 * bump.x, 1.16 + 0.005 * bump.y, 0))
-	cockpit.head.ride(camera, dt, speed, load + 0.18 * steering * pace, bump, kick, shade)
+	var steady := (speed > 28.0 and absf(steer) < 0.25 and absf(load) < 0.25
+			and brake < 0.1 and impact == 0 and rough == 0)
+	cockpit.head.ride(camera, dt, speed, load + 0.18 * steering * pace, bump, kick, shade, steady)
 	_spray(frame, pace)
 
 

@@ -22,9 +22,10 @@ void fragment() {
 	// The sky rolls over the shoulders rather than forming a circular hotspot.
 	float shoulder = abs(NORMAL.x);
 	float cloud = smoothstep(0.12,0.86,reflection.y) * smoothstep(0.83,0.98,world_normal.y + 0.53*shoulder*shoulder);
-	cloud *= 0.62 + 0.38 * dot(reflection,sun);
+	float sunward = dot(reflection,sun);
+	cloud *= 0.65 + 0.40*sunward + 0.15*smoothstep(0.56,0.98,sunward);
 	float side = smoothstep(0.32,0.60,shoulder) * (1.0 - smoothstep(0.62,0.83,shoulder));
-	cloud += side * smoothstep(0.4,0.8,world_normal.y) * (0.34 + 0.20*reflection.x);
+	cloud += side * smoothstep(0.36,0.78,world_normal.y) * (0.43 + 0.24*reflection.x);
 	cloud *= (1.0-0.58*wear) * mix(0.32, 1.0, smoothstep(0.02,0.20,dye.r));
 	float edge = smoothstep(0.0,0.52,dot(NORMAL,VIEW));
 	float metal = (1.0-strap) * (1.0-0.30*shade);

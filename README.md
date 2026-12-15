@@ -14,13 +14,13 @@ Each clip shows the **supplied recording** on the left, an **earlier playable bu
 
 [![Three moving views of the approach to the overhead signs: source video, early build and current build](media/straight.webp)](https://rwrife.github.io/racing-game/media/straight.mp4)
 
-[Watch the 5-second comparison with sound](https://rwrife.github.io/racing-game/media/straight.mp4). Look at the tree edges against the sky, the tire contact patches and how low the goggle strap sits on the helmet. The first bridge now carries a fictional **Bramwick Lager** sign with a hop crest, faded paint and rain streaks.
+[Watch the 5-second comparison with sound](https://rwrife.github.io/racing-game/media/straight.mp4). About two seconds in, watch the markings on the gold helmet as the driver glances toward the right mirror. The sky reflection brightens as the car leaves the trees, but the low cloth strap stays matte. The first bridge carries a fictional **Bramwick Lager** sign with a hop crest, faded paint and rain streaks.
 
 ### The Ferris wheel chicane
 
 [![Source, early build and current build braking and turning through the Ferris wheel chicane](media/chicane.webp)](https://rwrife.github.io/racing-game/media/chicane.mp4)
 
-[Watch the 8-second comparison with sound](https://rwrife.github.io/racing-game/media/chicane.mp4). The earlier helmet was a flat layer. In the current build, the helmet leans into the turn, the highlight moves across the shell and the cloth strap stays fixed to the paint.
+[Watch the 8-second comparison with sound](https://rwrife.github.io/racing-game/media/chicane.mp4). The earlier helmet was a flat layer. In the current build, the driver briefly looks down at the gauges before braking. As the helmet leans into the turn, the highlight moves across the shell and the strap stays fixed to the paint.
 
 An independent AI critic compared 14 track locations and additional surface samples against the reference. Its subjective overall rating rose from 72% to 85% over six rounds. A later review of the 3D helmet and skyline changes rated those frames 86%. These are visual judgments, not pixel-similarity scores. The source still has richer gold reflections and less repetitive trackside scenery.
 
@@ -55,7 +55,7 @@ The game renders the race in real time. It does **not** play video behind the co
 | Circuit and rivals | [circuit.gd](circuit.gd) builds a closed 3D course from a curve, with barriers, grandstands, trees and a Ferris wheel. [geometry.gd](geometry.gd) batches mesh surfaces by material. [formula.gd](formula.gd) builds the rival cars. |
 | Handling and sound | [race.gd](race.gd) tracks distance along the circuit, lateral drift, AI passing, impacts and per-wheel surface contact. Speed, braking and slip drive the synthesized engine, wind, squeal and gravel sounds. |
 | Cockpit and road | [cockpit.gd](cockpit.gd) animates suspension, tire and glove layers adapted from the supplied footage. The steering rim turns with the hands, and the sleeves pivot from the wrists toward fixed elbows. [road.gdshader](road.gdshader) adds wear, patches and rubber buildup. [speed.gdshader](speed.gdshader) places shadows under the moving tires, and [rubber.gdshader](rubber.gdshader) handles flex and dirt pickup. |
-| Helmet | [helmet.gd](helmet.gd) shapes a narrower 3D shell and renders it through a second camera with the same perspective. The helmet turns into bends and tips forward under braking. The low strap and paint share fixed texture coordinates, while [crown.gdshader](crown.gdshader) uses the surface shape, wear and track shadows to move the reflections. [near_focus.gdshader](near_focus.gdshader) softens the close silhouette. |
+| Helmet | [helmet.gd](helmet.gd) renders a shaped 3D shell through a second camera with the same perspective. The helmet turns into bends and tips forward under braking. During steady driving, the driver occasionally checks either mirror or the gauges without turning the player's view. [crown.gdshader](crown.gdshader) uses the reflected sky direction, surface wear and track shadows to light the paint. [near_focus.gdshader](near_focus.gdshader) softens the close silhouette. |
 | Camera | [lens.gdshader](lens.gdshader) combines wide-angle distortion, exposure, bloom, chromatic aberration, backlit foliage, film grain and dirt fixed to the lens. |
 
 ## Run from source

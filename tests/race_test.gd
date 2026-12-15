@@ -55,6 +55,32 @@ func _run() -> void:
 	assert(helmet.basis.is_equal_approx(resting_orientation))
 	assert(cockpit.wheel.transform.is_equal_approx(resting_wheel))
 	game.state = game.State.RACING
+	game.distance = 100
+	game.speed = 64
+	game.brake = 1
+	for i in 5 * 60:
+		game._view(TICK)
+		assert(helmet.basis.z.angle_to(resting_orientation.z) < deg_to_rad(0.25))
+	var forward := helmet.basis.z
+	game.brake = 0
+	var checked_left := false
+	var checked_right := false
+	var checked_gauges := false
+	var glance_frames := 0
+	for i in 20 * 60:
+		game._view(TICK)
+		var offset := helmet.basis.z - forward
+		checked_left = checked_left or offset.x > 0.03
+		checked_right = checked_right or offset.x < -0.03
+		checked_gauges = checked_gauges or offset.y > 0.01
+		if not offset.is_zero_approx():
+			glance_frames += 1
+		assert(offset.length() < 0.10)
+	assert(checked_left and checked_right and checked_gauges)
+	assert(glance_frames < 3 * 60 and helmet.basis.z.is_equal_approx(forward))
+
+	game._reset()
+	game.state = game.State.RACING
 	game.distance = bend - 2.24
 	game.speed = 45
 	game.lane = 5.54
