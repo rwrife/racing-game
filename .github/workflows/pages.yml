@@ -1,0 +1,57 @@
+name: Publish Slipstream 96
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install Godot 4.8 and its single-threaded web template
+        working-directory: ${{ runner.temp }}
+        run: |
+          base=https://github.com/godotengine/godot-builds/releases/download/4.8-stable/Godot_v4.8-stable
+          curl -fsSL --retry 3 "${base}_linux.x86_64.zip" -o godot.zip
+          curl -fsSL --retry 3 "${base}_export_templates.tpz" -o templates.tpz
+          echo "df6cc1aa1dab73ae61bfe9607a4cbcd8e9d8312f1c2792bc7234c2c3bb3b8893  godot.zip" | sha256sum -c -
+          echo "b8469c093e25fab3b78c8e3e12474cd962550116ba363eac7bb83adc9c730c78  templates.tpz" | sha256sum -c -
+          unzip -q godot.zip
+          install -m 755 Godot_v4.8-stable_linux.x86_64 godot
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+          templates="$HOME/.local/share/godot/export_templates/4.8.stable"
+          mkdir -p "$templates"
+          unzip -qj templates.tpz templates/web_nothreads_release.zip -d "$templates"
+      - name: Import and export the game
+        run: |
+          godot --headless --import
+          mkdir -p build/web/media
+          godot --headless --export-release Web build/web/index.html
+          cp media/*.mp4 build/web/media/
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: build/web
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - id: publish
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

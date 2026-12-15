@@ -1,0 +1,111 @@
+# Slipstream 96
+
+**[Play in your browser](https://rwrife.github.io/racing-game/)** · [Watch the widescreen gameplay clip](https://rwrife.github.io/racing-game/media/onboard.mp4) · [Original prompt](#original-prompt)
+
+An open-wheel arcade racer seen from just above the driver's helmet. Start ninth, pass eight rivals and complete two laps of a 4.43 km circuit. The challenge behind the game was to make a live, steerable race look like a grainy onboard recording.
+
+Built in **Godot 4.8** with GitHub Copilot using **Astra 6.3** (GPT-6.3 Astra).
+
+## Source video vs. game
+
+Each clip shows the **supplied recording** on the left, an **earlier playable build** in the middle and the **current build** on the right. The game normally runs in widescreen. For comparison, both game captures are center-cropped to the recording's portrait framing. The clips line up similar landmarks, not identical laps or traffic. The audio comes from the current game.
+
+### The straight
+
+[![Three moving views of the approach to the overhead signs: source video, early build and current build](media/straight.webp)](https://rwrife.github.io/racing-game/media/straight.mp4)
+
+[Watch the 5-second comparison with sound](https://rwrife.github.io/racing-game/media/straight.mp4). Look at the tree edges against the sky, the tire contact patches and the lettering on the goggle strap.
+
+### The Ferris wheel chicane
+
+[![Source, early build and current build braking and turning through the Ferris wheel chicane](media/chicane.webp)](https://rwrife.github.io/racing-game/media/chicane.mp4)
+
+[Watch the 8-second comparison with sound](https://rwrife.github.io/racing-game/media/chicane.mp4). The earlier helmet was a flat layer. In the current build, the helmet leans into the turn, the highlight moves across the shell and the cloth strap stays fixed to the paint.
+
+An independent AI critic compared 14 track locations and additional surface samples against the reference. Its subjective overall rating rose from 72% to 85% over six rounds. A later review of the 3D helmet and skyline changes rated those frames 86%. These are visual judgments, not pixel-similarity scores. The source still has richer gold reflections and less repetitive trackside scenery.
+
+## Driving
+
+Use a desktop browser with WebGL 2 and WebAssembly. Click the game to give it keyboard focus and enable sound, then hold **W** for a rolling start. The timing display is hidden by default so the view stays clear.
+
+| Action | Keyboard | Controller |
+| --- | --- | --- |
+| Throttle | W / Up | Right trigger |
+| Brake | S / Down / Space | Left trigger |
+| Steer | A, D / Left, Right | Left stick |
+| Toggle timing, position and speed | Tab | Back |
+| Pause / resume | Esc / P | Start |
+| Restart | R | Y |
+| Fullscreen | F / F11 | — |
+
+The car follows the general direction of the circuit and limits speed through corners. Steer into bends to counter drift and brake to tighten your line. Listen for the tires starting to squeal under heavy braking or cornering. A collision pushes the car back immediately, but the camera absorbs the hit more gradually.
+
+Try putting just one wheel over the white line. A raised kerb kicks that wheel up; loose ground slows the car, rattles under the tire and sprays grit from that side. Dirt wears off the slicks after you return to asphalt. A few specks stay on the lens until you restart. [See and hear it in the 13-second onboard clip](https://rwrife.github.io/racing-game/media/onboard.mp4).
+
+## How the onboard view works
+
+The game renders the race in real time. It does **not** play video behind the cockpit or need the recording to run.
+
+| System | Implementation |
+| --- | --- |
+| Circuit and rivals | [circuit.gd](circuit.gd) builds a closed 3D course from a curve, with barriers, grandstands, trees and a Ferris wheel. [geometry.gd](geometry.gd) batches mesh surfaces by material. [formula.gd](formula.gd) builds the rival cars. |
+| Handling and sound | [race.gd](race.gd) tracks distance along the circuit, lateral drift, AI passing, impacts and per-wheel surface contact. Speed, braking and slip drive the synthesized engine, wind, squeal and gravel sounds. |
+| Cockpit and road | [cockpit.gd](cockpit.gd) animates wheel, suspension and glove layers adapted from the supplied footage. [road.gdshader](road.gdshader) adds wear, patches and rubber buildup. [speed.gdshader](speed.gdshader) places shadows under the moving tires, and [rubber.gdshader](rubber.gdshader) handles flex and dirt pickup. |
+| Helmet | [helmet.gd](helmet.gd) renders a 3D shell in the race world through a second camera with the same perspective. The strap and paint share a texture. A wear mask interrupts reflections, and [near_focus.gdshader](near_focus.gdshader) softens the close silhouette. |
+| Camera | [lens.gdshader](lens.gdshader) combines wide-angle distortion, exposure, bloom, chromatic aberration, backlit foliage, film grain and dirt fixed to the lens. |
+
+## Run from source
+
+Install the standard [Godot 4.8 editor](https://godotengine.org/download/archive/4.8-stable/) and open `project.godot`, then press **F5**. Alternatively, with `godot` on your path:
+
+```sh
+git clone https://github.com/rwrife/racing-game.git
+cd racing-game
+godot --headless --import
+godot
+```
+
+Run the regression checks from the project root:
+
+```sh
+godot --headless --script tests/race_test.gd
+```
+
+These exercise steering, braking, contact with rivals and barriers, camera motion, one-sided debris, tire audio, pause, finish and restart.
+
+## Build and publish
+
+Install the **matching 4.8 stable export templates** in Godot's **Editor → Manage Export Templates**. Both targets are defined in [export_presets.cfg](export_presets.cfg). Generated builds stay under `build/` and are not committed.
+
+### Web / GitHub Pages
+
+```sh
+mkdir -p build/web
+godot --headless --export-release Web build/web/index.html
+python3 -m http.server 8000 --directory build/web
+```
+
+Open [localhost:8000](http://localhost:8000/). Serve the files over HTTP rather than opening `index.html` directly. The web export uses Godot's Compatibility renderer and a single-threaded WebAssembly runtime, so it doesn't need cross-origin isolation headers.
+
+[The Pages workflow](.github/workflows/pages.yml) downloads and verifies the pinned editor and templates, exports the game, copies the comparison videos into `media/` on the site and deploys on pushes to `main`. To publish a fork, choose **Settings → Pages → Source → GitHub Actions**, run **Publish Slipstream 96**, and update the play and video links for your fork.
+
+### macOS
+
+```sh
+mkdir -p build
+godot --headless --export-release macOS "build/Slipstream 96.app"
+open "build/Slipstream 96.app"
+```
+
+The macOS preset produces a universal, ad-hoc signed app for local play. It is not notarized.
+
+## Original prompt
+
+<details>
+<summary>Show the original request, supplied with the onboard recording</summary>
+
+> create an indy car like racing game that looks just like this video using godot, it should be a near first person perspective (above the head) and look like the video is coming from an action camera attached to the driver, the video should look graining, somewhat over exposed, have head movements and have the camera light bloom effect to make it look as real as possible, including wide angle camera lens distortion on the sides (which you can't see in the video because of the crop), use blender or any other tools to build 3D models, but remember with the poor camera quality small details on distant objects aren't needed since they'll get washed out anyway, the physics should be closer to arcade-style controls so it's easy to play, crashes, special effects (dust dirt, etc) can also be more arcade style as long as it looks realistic in the camera view, once it's ready to be played create a critic  agent to review each check point to ensure the game looks just like the video and continue iterating until the critic thinks the game is 85% or more matching the quality of the video, do not iteratate more than 6 times without my input any given frame of the game should look like a frame from the video clip
+
+</details>
+
+The reference excerpts are from the supplied recording. The comparison media is separate from the game export. Built with the [Godot Engine](https://godotengine.org/license/).
