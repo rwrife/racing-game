@@ -37,25 +37,20 @@ func _run() -> void:
 	enter.keycode = KEY_ENTER
 	enter.pressed = true
 	game._input(enter)
-	assert(game.state == game.State.COUNTDOWN and game.cockpit.visible and game.place == 9)
+	assert(game.state == game.State.COUNTDOWN and game.cockpit.visible and game.place == 10)
 	assert(game.camera.global_transform.is_equal_approx(onboard))
 
-	# Ten cars sit in two staggered columns behind the line, the player ninth.
-	assert(game.LAPS == 3 and game.rivals.size() == 9)
+	# Ten cars sit in two staggered columns behind the line, the player last.
+	assert(game.LAPS == 3 and game.rivals.size() == 9 and game.traffic.is_empty())
 	var slots := {}
 	var cars: Array = [[game.distance, game.lane]]
 	for r in game.rivals:
+		assert(r.distance > game.distance)
 		cars.append([r.distance, r.lane])
 	for car in cars:
 		assert(car[0] < -3.0 and car[0] > -50.0 and absf(car[1]) == 2.1)
 		slots[Vector2(car[0], car[1])] = true
 	assert(slots.size() == 10)
-	assert(game.place == 9 and game.state == game.State.COUNTDOWN)
-	var ahead := 0
-	for r in game.rivals:
-		if r.distance > game.distance:
-			ahead += 1
-	assert(ahead == 8)
 
 	# Nobody moves while the lights count down.
 	var green_at := -1.0
@@ -64,7 +59,9 @@ func _run() -> void:
 		if game.state == game.State.RACING:
 			green_at = (i + 1) * TICK
 			break
-		assert(game.speed == 0 and game.rivals[0].speed == 0)
+		assert(game.speed == 0 and game.traffic.is_empty())
+		for r in game.rivals:
+			assert(r.speed == 0 and r.distance == cars[r.index + 1][0])
 	assert(absf(green_at - (game.READY_TIME + game.COUNT_TIME)) < 0.05)
 	assert(game.go_flash > 0)
 	# The gantry lamps turn green with the start and the beep sounded.
@@ -72,15 +69,27 @@ func _run() -> void:
 	assert(game.beep.stream.data.size() > 10000)
 
 	# Drive the whole race with the player's autopilot as a stand-in for a human.
+	seed(0) # Keep backmarker packs reproducible.
 	game._reset()
 	game.countdown = 0.0
 	game._count_down(TICK)
 	assert(game.state == game.State.RACING)
+	# Even a perfect launch leaves all nine rivals pulling away at first.
+	for i in 60:
+		game._advance(TICK, 1.0, 0.0)
+	assert(game.speed > 0 and game.traffic.is_empty())
+	for r in game.rivals:
+		assert(r.distance - cars[r.index + 1][0] > game.distance - grid + 2.0)
 	var ticks := 0
+	var saw_traffic := false
 	while game.state == game.State.RACING and ticks < 30 * 60 * 10:
 		game._advance(TICK, 1.0, game._autopilot_axis())
+		if not saw_traffic and not game.traffic.is_empty():
+			assert(game.distance >= game.TRAFFIC_AFTER and game.place > 1)
+			assert(game.traffic.front().distance > game.distance and game.standings().size() == 10)
+			saw_traffic = true
 		ticks += 1
-	assert(game.state == game.State.FINISHED)
+	assert(saw_traffic and game.state == game.State.FINISHED)
 	assert(game.distance >= game.LAPS * game.track.length)
 	assert(game.finish_time > 120.0 and game.finish_time < 600.0)
 	assert(game.place >= 1 and game.place <= 10)
@@ -98,7 +107,8 @@ func _run() -> void:
 
 	# Restart returns everyone to the grid for another countdown.
 	game._reset()
-	assert(game.state == game.State.COUNTDOWN and game.finish_time == 0.0 and game.place == 9)
+	assert(game.state == game.State.COUNTDOWN and game.finish_time == 0.0 and game.place == 10)
+	assert(game.traffic.is_empty())
 	assert(game.distance == game.slot_distance(game.PLAYER_SLOT))
 	for r in game.rivals:
 		assert(not r.finished and r.speed == 0.0)
