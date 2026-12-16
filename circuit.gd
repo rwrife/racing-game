@@ -37,7 +37,7 @@ func build() -> void:
 	length = path.get_baked_length()
 	for i in ROUTE.size():
 		markers.append(path.get_closest_offset(path.get_point_position(i)))
-	bridges = [207.0, 372.0, 966.0, markers[8]+420, markers[12]+155, markers[15]+70, length-26]
+	bridges = [207.0, 372.0, 966.0, markers[8]+420, markers[12]+155, markers[15]+70, length-120]
 	var count := ceili(length / 2.0)
 	step = length / count
 	for i in count:
