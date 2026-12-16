@@ -51,6 +51,8 @@ var beep := AudioStreamPlayer.new()
 var beat := 0
 var state := State.TITLE
 var start_rect := Rect2()
+var start_transform := Transform2D.IDENTITY
+var start_hovered := false
 var show_times := false
 var distance := 0.0
 var lane := 0.0
@@ -101,6 +103,7 @@ func _ready() -> void:
 	overlay.layer = 2
 	add_child(overlay)
 	overlay.add_child(hud)
+	hud.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	hud.draw.connect(_draw_hud)
 	if OS.has_feature("web") and DisplayServer.is_touchscreen_available():
@@ -249,14 +252,19 @@ func _reset() -> void:
 
 
 func _title_input(event: InputEvent) -> void:
-	if not event.is_pressed() or event.is_echo() or event.is_canceled():
+	if event is InputEventMouseMotion or event is InputEventMouseButton or event is InputEventScreenTouch:
+		var inside := start_rect.has_point(start_transform.affine_inverse() * event.position)
+		if event is InputEventMouseMotion:
+			if inside != start_hovered:
+				start_hovered = inside
+				hud.queue_redraw()
+		elif inside and event.is_pressed() and not event.is_canceled():
+			if event is InputEventScreenTouch or event.button_index == MOUSE_BUTTON_LEFT:
+				_reset()
 		return
-	if event is InputEventMouseButton or event is InputEventScreenTouch:
-		if event is InputEventMouseButton and event.button_index != MOUSE_BUTTON_LEFT:
-			return
-		if start_rect.has_point(event.position):
-			_reset()
-	elif event is InputEventKey:
+	if not event.is_pressed() or event.is_echo():
+		return
+	if event is InputEventKey:
 		match event.keycode:
 			KEY_ENTER, KEY_KP_ENTER, KEY_SPACE:
 				_reset()
@@ -728,13 +736,13 @@ func _draw_title(font: Font, ink: Color, gold: Color) -> void:
 	var unit := minf(hud.size.x / 460.0, hud.size.y / 540.0)
 	var size := Vector2(216, 58) * unit
 	var center := Vector2(mid, hud.size.y * 0.875)
-	start_rect = Rect2(center - size * 0.5, size)
-	hud.draw_set_transform_matrix(Transform2D(Vector2.RIGHT, Vector2(-0.26, 1), center))
-	var face := Rect2(-size * 0.5, size)
-	hud.draw_rect(face.grow(3 * unit), ink)
-	hud.draw_rect(face, gold)
-	hud.draw_line(face.position, Vector2(face.end.x, face.position.y), Color("fff09a"), 2 * unit)
-	var at := Vector2(face.position.x, 10 * unit)
+	start_transform = Transform2D(Vector2.RIGHT, Vector2(-0.26, 1), center)
+	start_rect = Rect2(-size * 0.5, size)
+	hud.draw_set_transform_matrix(start_transform)
+	hud.draw_rect(start_rect.grow(3 * unit), ink, true, -1, true)
+	hud.draw_rect(start_rect, Color.WHITE if start_hovered else gold, true, -1, true)
+	hud.draw_line(start_rect.position, Vector2(start_rect.end.x, start_rect.position.y), Color("fff09a"), 2 * unit)
+	var at := Vector2(start_rect.position.x, 10 * unit)
 	hud.draw_string_outline(font, at, "START", HORIZONTAL_ALIGNMENT_CENTER, size.x, roundi(28 * unit), roundi(2 * unit), ink)
 	hud.draw_string(font, at, "START", HORIZONTAL_ALIGNMENT_CENTER, size.x, roundi(28 * unit), ink)
 	hud.draw_set_transform_matrix(Transform2D.IDENTITY)

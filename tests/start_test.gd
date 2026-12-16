@@ -31,14 +31,8 @@ func _run() -> void:
 	tap.position = game.hud.size * 0.5
 	game._input(tap)
 	assert(game.state == game.State.TITLE)
-	var down := InputEventKey.new()
-	down.keycode = KEY_DOWN
-	down.pressed = true
-	game._input(down)
-	var enter := InputEventKey.new()
-	enter.keycode = KEY_ENTER
-	enter.pressed = true
-	game._input(enter)
+	tap.position = game.start_transform.origin
+	game._input(tap)
 	assert(game.state == game.State.COUNTDOWN and game.cockpit.visible and game.place == 10)
 	assert(game.camera.global_transform.is_equal_approx(onboard))
 
