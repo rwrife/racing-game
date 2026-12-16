@@ -684,7 +684,7 @@ func _draw_hud() -> void:
 	var ink := Color("10121ce8")
 	var gold := Color("ffcc46")
 	if state == State.TITLE:
-		_draw_title(font, mid, gold)
+		_draw_title(font, ink, gold)
 		return
 	if touch:
 		if state == State.COUNTDOWN or state == State.RACING:
@@ -745,37 +745,43 @@ func _draw_lights(mid: float, lit: int, colour: Color) -> void:
 			hud.draw_circle(Vector2(mid + (i - 1) * 68, y), 11, colour.lightened(0.5))
 
 
-func _draw_title(font: Font, mid: float, gold: Color) -> void:
-	var h := hud.size.y
-	var unit := minf(hud.size.x / 900.0, h / 560.0)
-	var shade := Color("0a0b12cc")
-	var clear := Color("0a0b1200")
-	var w := hud.size.x
-	hud.draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(w, 0), Vector2(w, h * 0.36), Vector2(0, h * 0.36)]),
-			PackedColorArray([shade, shade, clear, clear]))
-	hud.draw_polygon(PackedVector2Array([Vector2(0, h * 0.5), Vector2(w, h * 0.5), Vector2(w, h), Vector2(0, h)]),
-			PackedColorArray([clear, clear, shade, shade]))
-	var big := roundi(84 * unit)
-	hud.draw_string(font, Vector2(3, h * 0.15 + big * 0.35 + 3), "SLIPSTREAM 96", HORIZONTAL_ALIGNMENT_CENTER, w, big, Color("000000b0"))
-	hud.draw_string(font, Vector2(0, h * 0.15 + big * 0.35), "SLIPSTREAM 96", HORIZONTAL_ALIGNMENT_CENTER, w, big, gold)
-	var sub_size := roundi(24 * unit)
-	hud.draw_string(font, Vector2(mid - 400, h * 0.15 + big * 0.35 + sub_size * 1.9), "TEN CARS  -  THREE LAPS  -  ONE START LINE",
-			HORIZONTAL_ALIGNMENT_CENTER, 800, sub_size, Color("ffffffd8"))
+func _draw_title(font: Font, ink: Color, gold: Color) -> void:
+	# Keep the gantry and helmet clear, without tinting the camera feed.
+	var unit := minf(hud.size.x / 520.0, hud.size.y / 560.0)
+	var margin := 28 * unit
+	var big := roundi(39 * unit)
+	var title := "SLIPSTREAM 96"
+	var origin := Vector2(margin, margin + big * 0.76)
+	hud.draw_set_transform_matrix(Transform2D(Vector2.RIGHT, Vector2(-0.18, 1), origin))
+	hud.draw_string_outline(font, Vector2.ZERO, title, HORIZONTAL_ALIGNMENT_LEFT, -1, big, roundi(4 * unit), ink)
+	hud.draw_string(font, Vector2.ZERO, title, HORIZONTAL_ALIGNMENT_LEFT, -1, big, gold)
+	hud.draw_set_transform_matrix(Transform2D.IDENTITY)
+	var strip := Rect2(origin + Vector2(0, 10 * unit), Vector2(224, 25) * unit)
+	hud.draw_rect(strip, ink)
+	hud.draw_rect(Rect2(strip.position, Vector2(4 * unit, strip.size.y)), gold)
+	var label := "ONBOARD   /   P%02d   /   %d LAPS" % [place, LAPS]
+	hud.draw_string(font, strip.position + Vector2(0, 18 * unit), label, HORIZONTAL_ALIGNMENT_CENTER,
+			strip.size.x, roundi(14 * unit))
+
 	var items := _menu()
-	var size := Vector2(300, 64) * unit
+	var size := Vector2(174, 64 if touch else 50) * unit
+	var spacing := size.y + 7 * unit
+	var bottom := hud.size.y - margin
+	if not touch:
+		var hint := "ENTER TO START" if items.size() == 1 else "UP / DOWN    -    ENTER TO SELECT"
+		var at := Vector2(margin, bottom)
+		hud.draw_string_outline(font, at, hint, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(13 * unit), roundi(3 * unit), ink)
+		hud.draw_string(font, at, hint, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(13 * unit))
+		bottom -= 20 * unit
 	menu_rects.clear()
 	for i in items.size():
-		var rect := Rect2(Vector2(mid - size.x * 0.5, h * 0.6 + i * size.y * 1.25), size)
+		var rect := Rect2(Vector2(margin, bottom - size.y - (items.size() - 1 - i) * spacing), size)
 		menu_rects.append(rect)
 		var chosen := i == menu_index
-		hud.draw_rect(rect, gold if chosen else Color("10121ccc"))
-		hud.draw_rect(rect, Color(gold, 0.7), false, maxf(2.0, 3.0 * unit))
-		var font_size := roundi(34 * unit)
+		hud.draw_rect(rect, gold if chosen else ink)
+		var font_size := roundi(24 * unit)
 		hud.draw_string(font, Vector2(rect.position.x, rect.get_center().y + font_size * 0.35), items[i],
 				HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, font_size, Color("10121c") if chosen else Color.WHITE)
-	var hint := "TAP START" if touch else "UP / DOWN to choose  -  ENTER to select"
-	hud.draw_string(font, Vector2(mid - 400, h - 14 * unit), hint, HORIZONTAL_ALIGNMENT_CENTER, 800,
-			roundi(18 * unit), Color("ffffffa0"))
 
 
 func _draw_banner(font: Font, text: String, colour: Color, size: int, y: float) -> void:
