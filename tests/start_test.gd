@@ -13,9 +13,7 @@ func _run() -> void:
 	game.set_physics_process(false)
 
 	# The menu runs the same live onboard camera as the countdown, not the race clock.
-	assert(game.state == game.State.TITLE and game.menu_index == 0 and game.cockpit.visible)
-	var items: Array = game._menu()
-	assert(items[0] == "START" and items.size() == (1 if OS.has_feature("web") else 2))
+	assert(game.state == game.State.TITLE and game.cockpit.visible)
 	var clock: float = game.cockpit.lens.get_shader_parameter("clock")
 	var grid: float = game.distance
 	for i in 5 * 60:
@@ -25,18 +23,16 @@ func _run() -> void:
 	var onboard: Transform3D = game.camera.global_transform
 	assert(game.cockpit.head.lens.global_transform.is_equal_approx(onboard))
 	assert(game.track.lamps[0].albedo_color.r > 0.8 and game.state == game.State.TITLE)
-	if items.size() == 2:
-		var down := InputEventKey.new()
-		down.keycode = KEY_DOWN
-		down.pressed = true
-		game._input(down)
-		assert(game.menu_index == 1)
-		game._input(down)
-		assert(game.menu_index == 0)
-	var enter := InputEventKey.new()
-	enter.keycode = KEY_ENTER
-	enter.pressed = true
-	game._input(enter)
+	await process_frame
+	await process_frame
+	assert(game.start_rect.has_area())
+	var tap := InputEventScreenTouch.new()
+	tap.pressed = true
+	tap.position = game.hud.size * 0.5
+	game._input(tap)
+	assert(game.state == game.State.TITLE)
+	tap.position = game.start_transform.origin
+	game._input(tap)
 	assert(game.state == game.State.COUNTDOWN and game.cockpit.visible and game.place == 10)
 	assert(game.camera.global_transform.is_equal_approx(onboard))
 
