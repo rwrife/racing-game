@@ -41,6 +41,8 @@ jobs:
           godot --headless --import
           godot --headless --script tests/race_test.gd --quit-after 180 | tee "$RUNNER_TEMP/race-test.log"
           grep -q 'finish and restart passed' "$RUNNER_TEMP/race-test.log"
+          godot --headless --script tests/start_test.gd --quit-after 180 | tee "$RUNNER_TEMP/start-test.log"
+          grep -q 'autopilot and restart passed' "$RUNNER_TEMP/start-test.log"
           mkdir -p build/web/media
           cp media/*.mp4 build/web/media/
           cp .github/launch.html build/web/index.html

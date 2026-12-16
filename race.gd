@@ -4,11 +4,15 @@ const Circuit = preload("res://circuit.gd")
 const Formula = preload("res://formula.gd")
 const Cockpit = preload("res://cockpit.gd")
 const Touch = preload("res://touch_controls.gd")
-const LAPS := 2
+const LAPS := 3
 const MAX_SPEED := 84.0
-const GRID := [14.0, 29.0, 40.0, 54.0, 73.0, 87.0, 98.0, 112.0]
-const LANES := [-0.42, 2.4, -2.5, 0.8, -1.45, 3.12, 0.5, -3.0]
-enum State { READY, RACING, PAUSED, FINISHED }
+# Ten cars start in two staggered columns behind the line: the player and nine rivals.
+const RIVALS := 9
+const PLAYER_SLOT := 8
+const READY_TIME := 1.0
+const COUNT_TIME := 3.0
+const LANES := [-0.42, 2.4, -2.5, 0.8, -1.45, 3.12, 0.5, -3.0, 1.6]
+enum State { COUNTDOWN, RACING, PAUSED, FINISHED }
 
 class Rival:
 	var car := MeshInstance3D.new()
@@ -19,6 +23,8 @@ class Rival:
 	var lane: float
 	var speed: float
 	var lateral := 0.0
+	var finished := false
+	var finish_time := 0.0
 
 	func _init(livery: int, mesh: Mesh, top_speed: float, corner_grip: float) -> void:
 		index = livery
@@ -39,7 +45,7 @@ var wind := AudioStreamPlayer.new()
 var skid := AudioStreamPlayer.new()
 var gravel := AudioStreamPlayer.new()
 var hit := AudioStreamPlayer.new()
-var state := State.READY
+var state := State.COUNTDOWN
 var show_times := false
 var distance := 0.0
 var lane := 0.0
@@ -57,6 +63,26 @@ var brake := 0.0
 var rough := 0.0
 var surfaces := Vector2.ZERO
 var place := 1
+var countdown := 0.0
+var go_flash := 0.0
+var lap_flash := 0.0
+var last_lap := 1
+var finish_time := 0.0
+var finish_clock := 0.0
+
+
+# Distance of a grid slot from the start/finish line, which is negative behind it.
+# Slot 0 is pole; the right-hand column sits half a row further back.
+static func slot_distance(slot: int) -> float:
+	return -(3.6 + 8.0 * (slot >> 1) + 4.0 * (slot & 1))
+
+
+static func slot_lane(slot: int) -> float:
+	return 2.1 if slot & 1 else -2.1
+
+
+static func rival_slot(index: int) -> int:
+	return index if index < PLAYER_SLOT else index + 1
 
 
 func _ready() -> void:
@@ -64,7 +90,7 @@ func _ready() -> void:
 	track.build()
 	_environment()
 	var builder := Formula.new()
-	for i in GRID.size():
+	for i in RIVALS:
 		var rival := Rival.new(i, builder.build(i), 71.0 + 1.3 * (i % 5), 31.0 + i)
 		add_child(rival.car)
 		rivals.append(rival)
@@ -148,9 +174,15 @@ func _exit_tree() -> void:
 func _reset() -> void:
 	if touch:
 		touch.clear()
-	state = State.READY
-	distance = 0
-	lane = 0
+	state = State.COUNTDOWN
+	countdown = READY_TIME + COUNT_TIME
+	go_flash = 0
+	lap_flash = 0
+	last_lap = 1
+	finish_time = 0
+	finish_clock = 0
+	distance = slot_distance(PLAYER_SLOT)
+	lane = slot_lane(PLAYER_SLOT)
 	speed = 0
 	lateral = 0
 	steering = 0
@@ -164,7 +196,7 @@ func _reset() -> void:
 	rough = 0
 	surfaces = Vector2.ZERO
 	brake = 0
-	place = GRID.size() + 1
+	place = PLAYER_SLOT + 1
 	cockpit.turn = 0
 	cockpit.lean = 0
 	cockpit.dirt = Vector2.ZERO
@@ -182,10 +214,12 @@ func _reset() -> void:
 	traffic.clear()
 	for i in rivals.size():
 		var r := rivals[i]
-		r.distance = GRID[i]
-		r.lane = LANES[i]
-		r.speed = 56.0
+		r.distance = slot_distance(rival_slot(i))
+		r.lane = slot_lane(rival_slot(i))
+		r.speed = 0.0
 		r.lateral = 0.0
+		r.finished = false
+		r.finish_time = 0.0
 		_position_rival(r)
 	_view(0.0)
 	_sound()
@@ -252,8 +286,14 @@ func _notification(what: int) -> void:
 
 
 func _physics_process(dt: float) -> void:
-	if state == State.PAUSED or state == State.FINISHED:
+	if state == State.PAUSED:
 		return
+	if state == State.COUNTDOWN:
+		_count_down(dt)
+	if go_flash > 0.0 or lap_flash > 0.0:
+		go_flash = maxf(0.0, go_flash - dt)
+		lap_flash = maxf(0.0, lap_flash - dt)
+		hud.queue_redraw()
 	var gas := float(Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP))
 	brake = float(Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN) or Input.is_key_pressed(KEY_SPACE))
 	var right := Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)
@@ -272,14 +312,55 @@ func _physics_process(dt: float) -> void:
 			axis = signf(stick) * (absf(stick) - 0.12) / 0.88
 		gas = maxf(gas, Input.get_joy_axis(pad, JOY_AXIS_TRIGGER_RIGHT))
 		brake = maxf(brake, Input.get_joy_axis(pad, JOY_AXIS_TRIGGER_LEFT))
-	if state == State.READY and gas > 0.1:
-		state = State.RACING
-		speed = 58
+	if state == State.FINISHED:
+		# After the flag the car drives itself until the player restarts.
+		finish_clock += dt
+		gas = 1.0
+		brake = 0.0
+		axis = _autopilot_axis()
 		hud.queue_redraw()
-	if state == State.RACING:
+	if state == State.RACING or state == State.FINISHED:
 		_advance(dt, gas, axis)
 	_view(dt)
 	_sound()
+
+
+# Holds the grid until the lights go out, then releases every car at once.
+func _count_down(dt: float) -> void:
+	countdown = maxf(0.0, countdown - dt)
+	if countdown == 0.0:
+		state = State.RACING
+		go_flash = 1.5
+		elapsed = 0.0
+	hud.queue_redraw()
+
+
+# Steers the player's car along the racing line, passing slower cars, once the race is over.
+func _autopilot_axis() -> float:
+	var curve := track.bend(distance)
+	var path := clampf(curve * 50.0, -0.95, 0.95)
+	for r in rivals + traffic:
+		var gap := wrapf(r.distance - distance, -track.length / 2, track.length / 2)
+		if gap > 0 and gap < 16.0 and absf(r.lane - lane) < 2.4:
+			path = r.lane + (2.6 if r.lane < 0 else -2.6)
+	var aim := clampf((clampf(path, -4.45, 4.45) - lane) * 1.7, -3.1, 3.1)
+	var drift := clampf(curve * speed * speed * 0.085, -6.4, 6.4)
+	var grip := maxf(minf(1.0, speed / 25.0), 0.2)
+	return clampf(((aim + drift) / grip + lane * 0.28) / 10.5, -1.0, 1.0)
+
+
+# Finished cars first by time, then the rest by how far they have driven.
+func standings() -> Array:
+	var rows := [{"name": "YOU", "you": true, "done": state == State.FINISHED,
+			"time": finish_time, "distance": distance}]
+	for r in rivals:
+		rows.append({"name": "CAR %02d" % (r.index + 1), "you": false, "done": r.finished,
+				"time": r.finish_time, "distance": r.distance})
+	rows.sort_custom(func(a, b) -> bool:
+		if a.done != b.done:
+			return a.done
+		return a.time < b.time if a.done else a.distance > b.distance)
+	return rows
 
 
 func _target_speed(s: float, grip: float) -> float:
@@ -327,10 +408,19 @@ func _advance(dt: float, gas: float, axis: float) -> void:
 				lateral = side * 5
 			_crash(side, closing)
 		_position_rival(r)
-	place = 1
 	for r in rivals:
-		if r.distance > distance:
-			place += 1
+		if not r.finished and r.distance >= LAPS * track.length:
+			r.finished = true
+			r.finish_time = elapsed
+	if state == State.RACING:
+		place = 1
+		for r in rivals:
+			if r.distance > distance:
+				place += 1
+		var lap := clampi(1 + floori(distance / track.length), 1, LAPS)
+		if lap > last_lap:
+			last_lap = lap
+			lap_flash = 2.5
 	_update_traffic()
 	var edge := track.wall(distance) - 1.07
 	if absf(lane) > edge:
@@ -342,8 +432,11 @@ func _advance(dt: float, gas: float, axis: float) -> void:
 	# Let the camera absorb position corrections without delaying the car's rebound.
 	camera_offset = camera_offset * exp(-dt * 14.0) + (free_lane - lane)
 	_tire_sound(dt, curve)
-	if distance >= LAPS * track.length:
+	if state == State.RACING and distance >= LAPS * track.length:
 		state = State.FINISHED
+		finish_time = elapsed
+		finish_clock = 0.0
+		lap_flash = 0.0
 		if touch:
 			touch.clear()
 		hud.queue_redraw()
@@ -382,11 +475,13 @@ func _drive_rival(r: Rival, field: Array[Rival], dt: float) -> void:
 	path += clampf(track.bend(r.distance) * 50.0, -0.95, 0.95)
 	for other in field:
 		var gap := other.distance - r.distance
-		if gap > 0 and gap < 13.0 and absf(other.lane - r.lane) < 2.2:
+		if elapsed > 4.0 and gap > 0 and gap < 13.0 and absf(other.lane - r.lane) < 2.2:
 			path = other.lane + (2.54 if other.lane < 0 else -2.54)
 			if gap < 7:
 				goal = minf(goal, other.speed - 3.0)
-	r.speed = move_toward(r.speed, maxf(goal, 0), dt * (24 if goal < r.speed else 8.9))
+	# A standing start launches harder than the cruise acceleration that follows.
+	var launch := 8.0 * clampf(1.0 - r.speed / maxf(goal, 1.0), 0.0, 1.0)
+	r.speed = move_toward(r.speed, maxf(goal, 0), dt * (24 if goal < r.speed else 8.9 + launch))
 	r.lateral = clampf((clampf(path, -4.45, 4.45) - r.lane) * 1.7, -3.1, 3.1)
 	r.lane += r.lateral * dt
 	r.distance += r.speed * dt
@@ -434,10 +529,11 @@ func _view(dt: float) -> void:
 func _spray(frame: Transform3D, pace: float) -> void:
 	for i in 2:
 		var side := 2 * i - 1
-		var loose := state == State.RACING and surfaces[i] > 0.15 and speed > 6
+		var live := state == State.RACING or state == State.FINISHED
+		var loose := live and surfaces[i] > 0.15 and speed > 6
 		cockpit.spray[i].emitting = loose
 		var cloud := clouds[i]
-		cloud.emitting = loose or (state == State.RACING and impact > 0.7 and side * jolt < 0)
+		cloud.emitting = loose or (live and impact > 0.7 and side * jolt < 0)
 		if cloud.emitting:
 			# Dust carries some of the car's speed before falling behind the axle.
 			cloud.position = frame * Vector3(lane + side * 1.06, 0.16, -2.55)
@@ -460,7 +556,7 @@ func _tire_sound(dt: float, curve: float) -> void:
 
 
 func _sound() -> void:
-	var live := state == State.RACING
+	var live := state == State.RACING or state == State.FINISHED
 	for sound in [motor, wind, skid, gravel]:
 		if live and not sound.playing:
 			sound.play()
@@ -477,8 +573,16 @@ func _sound() -> void:
 	gravel.pitch_scale = 0.7 + 0.53 * speed / MAX_SPEED
 
 
-func _time() -> String:
-	return "%d:%05.2f" % [int(elapsed / 60), fmod(elapsed, 60)]
+func _time(t := -1.0) -> String:
+	if t < 0.0:
+		t = finish_time if state == State.FINISHED else elapsed
+	return "%d:%05.2f" % [int(t / 60), fmod(t, 60)]
+
+
+func _ordinal(n: int) -> String:
+	if n % 100 in [11, 12, 13]:
+		return "%dTH" % n
+	return "%d%s" % [n, ["TH", "ST", "ND", "RD"][n % 10] if n % 10 < 4 else "TH"]
 
 
 func _draw_hud() -> void:
@@ -487,14 +591,23 @@ func _draw_hud() -> void:
 	var ink := Color("10121ce8")
 	var gold := Color("ffcc46")
 	if touch:
-		if state == State.READY or state == State.RACING:
+		if state == State.COUNTDOWN or state == State.RACING:
 			touch.draw_driving(hud, state == State.RACING, show_times)
 		else:
 			touch.draw_menu(hud, state == State.PAUSED)
 		touch.fit_overlay(hud)
+	if state == State.COUNTDOWN:
+		_draw_start_lights(font, mid, ink, gold)
+		return
 	if state == State.RACING:
-		if show_times:
+		if go_flash > 0.0:
+			_draw_lights(mid, 3, Color("3be26b"))
+			_draw_banner(font, "GO!", Color("3be26b"), 96, 190)
+		elif lap_flash > 0.0:
 			var lap := mini(LAPS, 1 + int(distance / track.length))
+			_draw_banner(font, "FINAL LAP" if lap == LAPS else "LAP %d" % lap, gold, 56, 150)
+		if show_times:
+			var lap := mini(LAPS, 1 + int(maxf(distance, 0.0) / track.length))
 			var format := "P%d / %d     LAP %d / %d     %03d km/h     %s"
 			if touch:
 				format = "P%d/%d   LAP %d/%d   %03d km/h   %s"
@@ -503,6 +616,9 @@ func _draw_hud() -> void:
 			hud.draw_string(font, Vector2(mid - 218, 44), text, HORIZONTAL_ALIGNMENT_CENTER,
 					436, 22 if touch else 18, gold)
 		return
+	if state == State.FINISHED:
+		_draw_finish(font, mid, ink, gold)
+		return
 	var title := "SLIPSTREAM   /   96"
 	var tip := "W  THROTTLE      A / D  STEER      S  BRAKE      TAB  TIMING"
 	if touch:
@@ -510,9 +626,6 @@ func _draw_hud() -> void:
 	if state == State.PAUSED:
 		title = "PAUSED    /    " + _time()
 		tip = "TAP RESUME TO CONTINUE" if touch else "ESC  RESUME      R  RESTART      F  FULLSCREEN"
-	elif state == State.FINISHED:
-		title = "FINISH    /    P%d    /    %s" % [place, _time()]
-		tip = "TAP RACE AGAIN TO RESTART" if touch else "R  RACE AGAIN"
 	hud.draw_rect(Rect2(mid - 274, 39, 548, 94), ink)
 	hud.draw_rect(Rect2(mid - 274, 39, 5, 94), gold)
 	hud.draw_string(font, Vector2(mid - 270, 84), title, HORIZONTAL_ALIGNMENT_CENTER, 540, 31, gold)
@@ -523,3 +636,54 @@ func _draw_hud() -> void:
 			hud.draw_rect(Rect2(mid - 85, 133, 170, 30), ink)
 			hud.draw_string(font, Vector2(mid - 85, 154), "BUILD  " + revision.left(8),
 					HORIZONTAL_ALIGNMENT_CENTER, 170, 16, gold)
+
+
+# Three lights fill red one by one, then turn green with the start.
+func _draw_lights(mid: float, lit: int, colour: Color) -> void:
+	var y := hud.size.y * 0.2
+	hud.draw_rect(Rect2(mid - 112, y - 44, 224, 88), Color("10121ce8"))
+	for i in 3:
+		var on := i < lit
+		hud.draw_circle(Vector2(mid + (i - 1) * 68, y), 24, colour if on else Color("2a2230"))
+		if on:
+			hud.draw_circle(Vector2(mid + (i - 1) * 68, y), 11, colour.lightened(0.5))
+
+
+func _draw_banner(font: Font, text: String, colour: Color, size: int, y: float) -> void:
+	var mid := hud.size.x * 0.5
+	hud.draw_string(font, Vector2(mid - 400 + 3, y + 3), text, HORIZONTAL_ALIGNMENT_CENTER, 800, size, Color("000000b0"))
+	hud.draw_string(font, Vector2(mid - 400, y), text, HORIZONTAL_ALIGNMENT_CENTER, 800, size, colour)
+
+
+func _draw_start_lights(font: Font, mid: float, ink: Color, gold: Color) -> void:
+	var number := ceili(countdown)
+	if countdown > COUNT_TIME:
+		_draw_lights(mid, 0, Color("e8322e"))
+		_draw_banner(font, "GET READY", gold, 56, 190)
+		return
+	_draw_lights(mid, 4 - number, Color("e8322e"))
+	_draw_banner(font, str(number), Color("ffffff"), 120, 210)
+
+
+# Arcade finish: a flashing flag banner, then the classification while the car drives on.
+func _draw_finish(font: Font, mid: float, ink: Color, gold: Color) -> void:
+	var flash := Color.WHITE if int(finish_clock * 4.0) % 2 == 0 else gold
+	_draw_banner(font, "FINISH!", flash, 110, 170)
+	if finish_clock < 1.2:
+		return
+	var top := hud.size.y * 0.3
+	hud.draw_rect(Rect2(mid - 230, top, 460, 56 + 28 * (rivals.size() + 1) + 34), ink)
+	hud.draw_rect(Rect2(mid - 230, top, 5, 56 + 28 * (rivals.size() + 1) + 34), gold)
+	hud.draw_string(font, Vector2(mid - 220, top + 40), "%s PLACE    /    %s" % [_ordinal(place), _time()],
+			HORIZONTAL_ALIGNMENT_CENTER, 440, 28, gold)
+	var row := 0
+	for entry in standings():
+		row += 1
+		var y := top + 56 + 28 * row
+		var colour := gold if entry.you else Color("e9e6df")
+		var stamp: String = _time(entry.time) if entry.done else "RACING"
+		hud.draw_string(font, Vector2(mid - 210, y), "%2d   %s" % [row, entry.name], HORIZONTAL_ALIGNMENT_LEFT, 240, 18, colour)
+		hud.draw_string(font, Vector2(mid - 20, y), stamp, HORIZONTAL_ALIGNMENT_RIGHT, 220, 18, colour)
+	hud.draw_string(font, Vector2(mid - 220, top + 56 + 28 * (rivals.size() + 1) + 28),
+			"TAP RACE AGAIN TO RESTART" if touch else "R  RACE AGAIN",
+			HORIZONTAL_ALIGNMENT_CENTER, 440, 16)

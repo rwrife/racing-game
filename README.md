@@ -2,7 +2,7 @@
 
 **[Play in your browser](https://rwrife.github.io/racing-game/?play)** · [Watch the widescreen gameplay clip](https://rwrife.github.io/racing-game/media/onboard.mp4?v=2bd47d80) · [Original prompt](#original-prompt)
 
-An open-wheel arcade racer seen from just above the driver's helmet. Start ninth, pass eight rivals and weave through slower traffic over two laps of a 4.43 km circuit. The challenge behind the game was to make a live, steerable race look like a grainy onboard recording.
+An open-wheel arcade racer seen from just above the driver's helmet. Start ninth on a ten-car standing grid, wait for the lights, then pass eight rivals and weave through slower traffic over three laps of a 4.43 km circuit. Cross the line to finish and the car drives itself while the results show, until you restart. The challenge behind the game was to make a live, steerable race look like a grainy onboard recording.
 
 Built in **Godot 4.8** with GitHub Copilot using **Astra 6.3** (GPT-6.3 Astra).
 
@@ -28,9 +28,9 @@ An independent AI critic compared 14 track locations and additional surface samp
 
 Use a browser with WebGL 2 and WebAssembly. The timing display is hidden by default so the view stays clear. **Pause** to see the first eight characters of the running GitHub Pages commit. Reload the page after a deployment to start the new build.
 
-**Phone:** Hold **GAS** with your right thumb for a rolling start and steer with the arrows under your left thumb. Slide from **GAS** to **BRAKE** or between arrows without lifting. Tap **TIME** for position, lap, speed and elapsed time. The pause menu lets you resume or restart. Both orientations work; landscape gives you a wider view of the circuit.
+**Phone:** Hold **GAS** with your right thumb once the lights go out and steer with the arrows under your left thumb. Slide from **GAS** to **BRAKE** or between arrows without lifting. Tap **TIME** for position, lap, speed and elapsed time. The pause menu lets you resume or restart. Both orientations work; landscape gives you a wider view of the circuit.
 
-**Desktop:** Click the game to give it keyboard focus and enable sound, then hold **W** or the right trigger to start.
+**Desktop:** Click the game to give it keyboard focus and enable sound. The cars are held on the grid through the countdown, then hold **W** or the right trigger as the lights go green.
 
 | Action | Keyboard | Controller |
 | --- | --- | --- |
@@ -76,6 +76,7 @@ Run the regression checks from the project root:
 
 ```sh
 godot --headless --script tests/race_test.gd
+godot --headless --script tests/start_test.gd
 ```
 
 These exercise steering and hand movement, suspension travel over kerbs, braking, multi-touch input, collisions, backmarker traffic and scoring across laps, camera motion, one-sided lens buildup and clearing at speed, tire audio, pause, finish and restart.

@@ -29,6 +29,8 @@ func _run() -> void:
 	var cuff_end := Vector2(0, sleeve.region_rect.size.y)
 	var resting_elbow := resting_wheel * sleeve.transform * cuff_end
 	game.state = game.State.RACING
+	game.distance = 0
+	game.lane = 0
 	game.speed = 64
 	for i in 24:
 		game._advance(TICK, 1, -1)
@@ -104,6 +106,8 @@ func _run() -> void:
 	game._reset()
 	assert(arm.get_point_position(0).is_equal_approx(wheel_end))
 	game.state = game.State.RACING
+	game.distance = 0
+	game.lane = 0
 	game.speed = 54
 	game.lane = 6.3
 	for i in 20:
@@ -158,6 +162,8 @@ func _run() -> void:
 	game._reset()
 	assert(cockpit.lens_dirt == Vector2.ZERO and cockpit.lens_shed == Vector2.ZERO)
 	game.state = game.State.RACING
+	game.distance = 0
+	game.lane = 0
 	game.speed = 60
 	game.lane = game.track.wall(0) - 1.08
 	game.lateral = 6
@@ -175,6 +181,7 @@ func _run() -> void:
 	game.state = game.State.RACING
 	game.speed = 78
 	var lead = game.rivals[0]
+	lead.speed = 56.0
 	game.distance = lead.distance - 4.15
 	game.lane = lead.lane
 	game._advance(TICK, 1, 0)
@@ -211,13 +218,14 @@ func _run() -> void:
 	assert(game.state == game.State.FINISHED)
 	game._reset()
 	assert(game.traffic.is_empty())
-	assert(game.state == game.State.READY and game.distance == 0 and game.impact == 0)
-	assert(game.place == game.rivals.size() + 1)
+	assert(game.state == game.State.COUNTDOWN and game.impact == 0)
+	assert(game.distance == game.slot_distance(game.PLAYER_SLOT) and game.place == game.PLAYER_SLOT + 1)
 
 	game.touch = Touch.new()
 	game.hud.queue_redraw()
 	await process_frame
 	await process_frame
+	game.countdown = TICK
 	var pedal := InputEventScreenTouch.new()
 	pedal.index = 4
 	pedal.pressed = true
@@ -229,7 +237,7 @@ func _run() -> void:
 	steer.position = game.touch.buttons[Touch.Action.LEFT].get_center()
 	game._input(steer)
 	game._physics_process(TICK)
-	assert(game.state == game.State.RACING and game.speed > 58 and game.steering < 0)
+	assert(game.state == game.State.RACING and game.speed > 0 and game.steering < 0)
 	var slide := InputEventScreenDrag.new()
 	slide.index = pedal.index
 	slide.position = game.touch.buttons[Touch.Action.BRAKE].get_center()
