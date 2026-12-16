@@ -39,6 +39,9 @@ func _run() -> void:
 		assert(game.speed == 0 and game.rivals[0].speed == 0)
 	assert(absf(green_at - (game.READY_TIME + game.COUNT_TIME)) < 0.05)
 	assert(game.go_flash > 0)
+	# The gantry lamps turn green with the start and the beep sounded.
+	assert(game.track.lamps.size() == 3 and game.track.lamps[2].albedo_color.g > 0.8 and game.track.lamps[2].albedo_color.r < 0.4)
+	assert(game.beep.stream.data.size() > 10000)
 
 	# Drive the whole race with the player's autopilot as a stand-in for a human.
 	game._reset()

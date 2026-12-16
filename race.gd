@@ -45,6 +45,8 @@ var wind := AudioStreamPlayer.new()
 var skid := AudioStreamPlayer.new()
 var gravel := AudioStreamPlayer.new()
 var hit := AudioStreamPlayer.new()
+var beep := AudioStreamPlayer.new()
+var beat := 0
 var state := State.COUNTDOWN
 var show_times := false
 var distance := 0.0
@@ -110,6 +112,8 @@ func _ready() -> void:
 	_audio(skid, preload("res://audio/slide.wav"))
 	_audio(gravel, preload("res://audio/gravel.wav"))
 	_audio(hit, preload("res://audio/hit.wav"))
+	beep.stream = _tone(520.0, 0.16)
+	add_child(beep)
 	_reset()
 
 
@@ -166,8 +170,23 @@ func _audio(player: AudioStreamPlayer, clip: AudioStreamWAV) -> void:
 	player.stream = clip
 
 
+# A short synthesised sine beep, for the countdown.
+static func _tone(hz: float, seconds: float) -> AudioStreamWAV:
+	var count := int(22050 * seconds)
+	var bytes := PackedByteArray()
+	bytes.resize(count * 2)
+	for i in count:
+		var fade := minf(1.0, (count - i) / 800.0) * minf(1.0, i / 120.0)
+		bytes.encode_s16(i * 2, int(sin(TAU * hz * i / 22050.0) * 9000.0 * fade))
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	wav.mix_rate = 22050
+	wav.data = bytes
+	return wav
+
+
 func _exit_tree() -> void:
-	for sound in [motor, wind, skid, gravel, hit]:
+	for sound in [motor, wind, skid, gravel, hit, beep]:
 		sound.stop()
 
 
@@ -176,6 +195,8 @@ func _reset() -> void:
 		touch.clear()
 	state = State.COUNTDOWN
 	countdown = READY_TIME + COUNT_TIME
+	beat = 0
+	track.set_lamps(0, Color.RED)
 	go_flash = 0
 	lap_flash = 0
 	last_lap = 1
@@ -292,6 +313,8 @@ func _physics_process(dt: float) -> void:
 		_count_down(dt)
 	if go_flash > 0.0 or lap_flash > 0.0:
 		go_flash = maxf(0.0, go_flash - dt)
+		if go_flash == 0.0 and state == State.RACING:
+			track.set_lamps(0, Color.RED)
 		lap_flash = maxf(0.0, lap_flash - dt)
 		hud.queue_redraw()
 	var gas := float(Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP))
@@ -328,10 +351,20 @@ func _physics_process(dt: float) -> void:
 # Holds the grid until the lights go out, then releases every car at once.
 func _count_down(dt: float) -> void:
 	countdown = maxf(0.0, countdown - dt)
+	var number := ceili(countdown)
+	if countdown > 0.0 and countdown <= COUNT_TIME:
+		track.set_lamps(4 - number, Color("e8322e"))
+		if number != beat:
+			beat = number
+			beep.stream = _tone(520.0, 0.16)
+			beep.play()
 	if countdown == 0.0:
 		state = State.RACING
 		go_flash = 1.5
 		elapsed = 0.0
+		track.set_lamps(3, Color("3be26b"))
+		beep.stream = _tone(1040.0, 0.55)
+		beep.play()
 	hud.queue_redraw()
 
 
