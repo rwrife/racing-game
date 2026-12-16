@@ -286,10 +286,11 @@ func _grid() -> void:
 		var mat := StandardMaterial3D.new()
 		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		mat.albedo_color = Color("2a2230")
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 		quad.material = mat
 		light.mesh = quad
 		add_child(light)
-		light.transform = frame * Transform3D(Basis.IDENTITY.rotated(UP, PI), Vector3(lamp_x, 7.3, 0.6))
+		light.transform = frame * Transform3D(Basis.IDENTITY, Vector3(lamp_x, 7.3, 0.6))
 		lamps.append(mat)
 
 

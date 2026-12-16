@@ -12,6 +12,28 @@ func _run() -> void:
 	root.add_child(game)
 	game.set_physics_process(false)
 
+	# The game opens on the title screen, looking at the grid, with Start selected.
+	assert(game.state == game.State.TITLE and game.menu_index == 0 and not game.cockpit.visible)
+	var items: Array = game._menu()
+	assert(items[0] == "START" and items.size() == (1 if OS.has_feature("web") else 2))
+	var before: Vector3 = game.camera.global_position
+	game._physics_process(1.0)
+	assert(game.camera.global_position.distance_to(before) > 0.05)
+	assert(game.track.lamps[0].albedo_color.r > 0.8 and game.state == game.State.TITLE)
+	if items.size() == 2:
+		var down := InputEventKey.new()
+		down.keycode = KEY_DOWN
+		down.pressed = true
+		game._input(down)
+		assert(game.menu_index == 1)
+		game._input(down)
+		assert(game.menu_index == 0)
+	var enter := InputEventKey.new()
+	enter.keycode = KEY_ENTER
+	enter.pressed = true
+	game._input(enter)
+	assert(game.state == game.State.COUNTDOWN and game.cockpit.visible and game.place == 9)
+
 	# Ten cars sit in two staggered columns behind the line, the player ninth.
 	assert(game.LAPS == 3 and game.rivals.size() == 9)
 	var slots := {}
