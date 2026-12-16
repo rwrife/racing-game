@@ -2,7 +2,7 @@
 
 **[Play in your browser](https://rwrife.github.io/racing-game/?play)** · [Watch the widescreen gameplay clip](https://rwrife.github.io/racing-game/media/onboard.mp4?v=2bd47d80) · [Original prompt](#original-prompt)
 
-The game opens on the same live, grainy wide-angle view from above the driver's helmet that you race with. Choose **Start** or, outside the browser, **Exit** (arrow keys or W/S plus Enter, mouse, touch or a controller). You start last on a ten-car standing grid. The nine rivals get a quicker launch at green. You have three laps of a 4.43 km circuit to pass them and weave through slower traffic. Cross the line to finish and the car drives itself while the results show, until you restart. The challenge behind the game was to make a live, steerable race look like a grainy onboard recording.
+The game opens on the same live, grainy wide-angle view from above the driver's helmet that you race with. Click or tap **Start**, press Enter or Space, or use A or Start on a controller. You start last on a ten-car standing grid. The nine rivals get a quicker launch at green. You have three laps of a 4.43 km circuit to pass them and weave through slower traffic. Cross the line to finish and the car drives itself while the results show, until you restart. The challenge behind the game was to make a live, steerable race look like a grainy onboard recording.
 
 Built in **Godot 4.8** with GitHub Copilot using **Astra 6.3** (GPT-6.3 Astra).
 

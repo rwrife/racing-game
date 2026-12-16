@@ -4,6 +4,7 @@ const Circuit = preload("res://circuit.gd")
 const Formula = preload("res://formula.gd")
 const Cockpit = preload("res://cockpit.gd")
 const Touch = preload("res://touch_controls.gd")
+const LOGO := preload("res://art/slipstream.svg")
 const LAPS := 3
 const MAX_SPEED := 84.0
 # Ten cars start in two staggered columns behind the line: the player and nine rivals.
@@ -49,8 +50,7 @@ var hit := AudioStreamPlayer.new()
 var beep := AudioStreamPlayer.new()
 var beat := 0
 var state := State.TITLE
-var menu_index := 0
-var menu_rects: Array[Rect2] = []
+var start_rect := Rect2()
 var show_times := false
 var distance := 0.0
 var lane := 0.0
@@ -248,53 +248,23 @@ func _reset() -> void:
 	hud.queue_redraw()
 
 
-func _menu() -> Array[String]:
-	var items: Array[String] = ["START"]
-	if not OS.has_feature("web"):
-		items.append("EXIT")
-	return items
-
-
-func _pick(index: int) -> void:
-	if _menu()[index] == "START":
-		_reset()
-	else:
-		get_tree().quit()
-
-
 func _title_input(event: InputEvent) -> void:
-	var count := _menu().size()
-	if event is InputEventMouseMotion:
-		for i in menu_rects.size():
-			if menu_rects[i].has_point(event.position):
-				menu_index = i
-	elif event is InputEventMouseButton or event is InputEventScreenTouch:
-		if event.is_pressed() and (not event is InputEventMouseButton or event.button_index == MOUSE_BUTTON_LEFT):
-			for i in menu_rects.size():
-				if menu_rects[i].has_point(event.position):
-					menu_index = i
-					_pick(i)
-					break
-	elif event is InputEventKey and event.is_pressed() and not event.is_echo():
+	if not event.is_pressed() or event.is_echo() or event.is_canceled():
+		return
+	if event is InputEventMouseButton or event is InputEventScreenTouch:
+		if event is InputEventMouseButton and event.button_index != MOUSE_BUTTON_LEFT:
+			return
+		if start_rect.has_point(event.position):
+			_reset()
+	elif event is InputEventKey:
 		match event.keycode:
-			KEY_UP, KEY_W:
-				menu_index = posmod(menu_index - 1, count)
-			KEY_DOWN, KEY_S:
-				menu_index = posmod(menu_index + 1, count)
 			KEY_ENTER, KEY_KP_ENTER, KEY_SPACE:
-				_pick(menu_index)
+				_reset()
 			KEY_F, KEY_F11:
 				var full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 				DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if full else DisplayServer.WINDOW_MODE_FULLSCREEN)
-	elif event is InputEventJoypadButton and event.is_pressed():
-		match event.button_index:
-			JOY_BUTTON_DPAD_UP:
-				menu_index = posmod(menu_index - 1, count)
-			JOY_BUTTON_DPAD_DOWN:
-				menu_index = posmod(menu_index + 1, count)
-			JOY_BUTTON_A, JOY_BUTTON_START:
-				_pick(menu_index)
-	hud.queue_redraw()
+	elif event is InputEventJoypadButton and event.button_index in [JOY_BUTTON_A, JOY_BUTTON_START]:
+		_reset()
 
 
 func _input(event: InputEvent) -> void:
@@ -748,42 +718,26 @@ func _draw_lights(mid: float, lit: int, colour: Color) -> void:
 
 
 func _draw_title(font: Font, ink: Color, gold: Color) -> void:
-	# Keep the gantry and helmet clear, without tinting the camera feed.
-	var unit := minf(hud.size.x / 520.0, hud.size.y / 560.0)
-	var margin := 28 * unit
-	var big := roundi(39 * unit)
-	var title := "SLIPSTREAM 96"
-	var origin := Vector2(margin, margin + big * 0.76)
-	hud.draw_set_transform_matrix(Transform2D(Vector2.RIGHT, Vector2(-0.18, 1), origin))
-	hud.draw_string_outline(font, Vector2.ZERO, title, HORIZONTAL_ALIGNMENT_LEFT, -1, big, roundi(4 * unit), ink)
-	hud.draw_string(font, Vector2.ZERO, title, HORIZONTAL_ALIGNMENT_LEFT, -1, big, gold)
-	hud.draw_set_transform_matrix(Transform2D.IDENTITY)
-	var strip := Rect2(origin + Vector2(0, 10 * unit), Vector2(224, 25) * unit)
-	hud.draw_rect(strip, ink)
-	hud.draw_rect(Rect2(strip.position, Vector2(4 * unit, strip.size.y)), gold)
-	var label := "ONBOARD   /   P%02d   /   %d LAPS" % [place, LAPS]
-	hud.draw_string(font, strip.position + Vector2(0, 18 * unit), label, HORIZONTAL_ALIGNMENT_CENTER,
-			strip.size.x, roundi(14 * unit))
+	var mid := hud.size.x * 0.5
+	var width := minf(hud.size.x * 0.90, hud.size.y * 1.08)
+	var logo := Vector2(width, width / LOGO.get_size().aspect())
+	var origin := Vector2(mid - width * 0.5, hud.size.y * 0.08 - logo.y * 0.5)
+	hud.draw_texture_rect(LOGO, Rect2(origin + Vector2.DOWN * logo.y * 0.06, logo), false, ink)
+	hud.draw_texture_rect(LOGO, Rect2(origin, logo), false)
 
-	var items := _menu()
-	var size := Vector2(174, 64 if touch else 50) * unit
-	var spacing := size.y + 7 * unit
-	var bottom := hud.size.y - margin
-	if not touch:
-		var hint := "ENTER TO START" if items.size() == 1 else "UP / DOWN    -    ENTER TO SELECT"
-		var at := Vector2(margin, bottom)
-		hud.draw_string_outline(font, at, hint, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(13 * unit), roundi(3 * unit), ink)
-		hud.draw_string(font, at, hint, HORIZONTAL_ALIGNMENT_LEFT, -1, roundi(13 * unit))
-		bottom -= 20 * unit
-	menu_rects.clear()
-	for i in items.size():
-		var rect := Rect2(Vector2(margin, bottom - size.y - (items.size() - 1 - i) * spacing), size)
-		menu_rects.append(rect)
-		var chosen := i == menu_index
-		hud.draw_rect(rect, gold if chosen else ink)
-		var font_size := roundi(24 * unit)
-		hud.draw_string(font, Vector2(rect.position.x, rect.get_center().y + font_size * 0.35), items[i],
-				HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, font_size, Color("10121c") if chosen else Color.WHITE)
+	var unit := minf(hud.size.x / 460.0, hud.size.y / 540.0)
+	var size := Vector2(216, 58) * unit
+	var center := Vector2(mid, hud.size.y * 0.875)
+	start_rect = Rect2(center - size * 0.5, size)
+	hud.draw_set_transform_matrix(Transform2D(Vector2.RIGHT, Vector2(-0.26, 1), center))
+	var face := Rect2(-size * 0.5, size)
+	hud.draw_rect(face.grow(3 * unit), ink)
+	hud.draw_rect(face, gold)
+	hud.draw_line(face.position, Vector2(face.end.x, face.position.y), Color("fff09a"), 2 * unit)
+	var at := Vector2(face.position.x, 10 * unit)
+	hud.draw_string_outline(font, at, "START", HORIZONTAL_ALIGNMENT_CENTER, size.x, roundi(28 * unit), roundi(2 * unit), ink)
+	hud.draw_string(font, at, "START", HORIZONTAL_ALIGNMENT_CENTER, size.x, roundi(28 * unit), ink)
+	hud.draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
 func _draw_banner(font: Font, text: String, colour: Color, size: int, y: float) -> void:
