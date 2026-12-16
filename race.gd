@@ -12,7 +12,7 @@ const PLAYER_SLOT := 8
 const READY_TIME := 1.0
 const COUNT_TIME := 3.0
 const LANES := [-0.42, 2.4, -2.5, 0.8, -1.45, 3.12, 0.5, -3.0, 1.6]
-enum State { COUNTDOWN, RACING, PAUSED, FINISHED }
+enum State { TITLE, COUNTDOWN, RACING, PAUSED, FINISHED }
 
 class Rival:
 	var car := MeshInstance3D.new()
@@ -47,7 +47,10 @@ var gravel := AudioStreamPlayer.new()
 var hit := AudioStreamPlayer.new()
 var beep := AudioStreamPlayer.new()
 var beat := 0
-var state := State.COUNTDOWN
+var state := State.TITLE
+var menu_index := 0
+var menu_rects: Array[Rect2] = []
+var title_clock := 0.0
 var show_times := false
 var distance := 0.0
 var lane := 0.0
@@ -115,6 +118,7 @@ func _ready() -> void:
 	beep.stream = _tone(520.0, 0.16)
 	add_child(beep)
 	_reset()
+	_title()
 
 
 func _environment() -> void:
@@ -194,6 +198,7 @@ func _reset() -> void:
 	if touch:
 		touch.clear()
 	state = State.COUNTDOWN
+	cockpit.visible = true
 	countdown = READY_TIME + COUNT_TIME
 	beat = 0
 	track.set_lamps(0, Color.RED)
@@ -247,7 +252,79 @@ func _reset() -> void:
 	hud.queue_redraw()
 
 
+# The title screen: the grid and gantry from behind the pack, with Start and (off the web) Exit.
+func _title() -> void:
+	state = State.TITLE
+	menu_index = 0
+	title_clock = 0.0
+	cockpit.visible = false
+	track.set_lamps(3, Color("e8322e"))
+	_title_view(0.0)
+	_sound()
+	hud.queue_redraw()
+
+
+func _menu() -> Array[String]:
+	var items: Array[String] = ["START"]
+	if not OS.has_feature("web"):
+		items.append("EXIT")
+	return items
+
+
+func _pick(index: int) -> void:
+	if _menu()[index] == "START":
+		_reset()
+	else:
+		get_tree().quit()
+
+
+func _title_view(dt: float) -> void:
+	title_clock += dt
+	var t := title_clock
+	var at := Vector3(-4.6 + 2.2 * sin(t * 0.21), 2.6 + 0.35 * sin(t * 0.13), 40.0 - 3.0 * sin(t * 0.17))
+	var look := Vector3(0.0, 1.0, 0.0)
+	camera.transform = track.pose(0.0) * Transform3D(Basis.looking_at(look - at), at)
+
+
+func _title_input(event: InputEvent) -> void:
+	var count := _menu().size()
+	if event is InputEventMouseMotion:
+		for i in menu_rects.size():
+			if menu_rects[i].has_point(event.position):
+				menu_index = i
+	elif event is InputEventMouseButton or event is InputEventScreenTouch:
+		if event.is_pressed() and (not event is InputEventMouseButton or event.button_index == MOUSE_BUTTON_LEFT):
+			for i in menu_rects.size():
+				if menu_rects[i].has_point(event.position):
+					menu_index = i
+					_pick(i)
+					break
+	elif event is InputEventKey and event.is_pressed() and not event.is_echo():
+		match event.keycode:
+			KEY_UP, KEY_W:
+				menu_index = posmod(menu_index - 1, count)
+			KEY_DOWN, KEY_S:
+				menu_index = posmod(menu_index + 1, count)
+			KEY_ENTER, KEY_KP_ENTER, KEY_SPACE:
+				_pick(menu_index)
+			KEY_F, KEY_F11:
+				var full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
+				DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if full else DisplayServer.WINDOW_MODE_FULLSCREEN)
+	elif event is InputEventJoypadButton and event.is_pressed():
+		match event.button_index:
+			JOY_BUTTON_DPAD_UP:
+				menu_index = posmod(menu_index - 1, count)
+			JOY_BUTTON_DPAD_DOWN:
+				menu_index = posmod(menu_index + 1, count)
+			JOY_BUTTON_A, JOY_BUTTON_START:
+				_pick(menu_index)
+	hud.queue_redraw()
+
+
 func _input(event: InputEvent) -> void:
+	if state == State.TITLE:
+		_title_input(event)
+		return
 	if touch and (event is InputEventScreenTouch or event is InputEventScreenDrag):
 		match touch.handle(event):
 			Touch.Action.PAUSE, Touch.Action.RESUME:
@@ -308,6 +385,9 @@ func _notification(what: int) -> void:
 
 func _physics_process(dt: float) -> void:
 	if state == State.PAUSED:
+		return
+	if state == State.TITLE:
+		_title_view(dt)
 		return
 	if state == State.COUNTDOWN:
 		_count_down(dt)
@@ -623,6 +703,9 @@ func _draw_hud() -> void:
 	var mid := hud.size.x * 0.5
 	var ink := Color("10121ce8")
 	var gold := Color("ffcc46")
+	if state == State.TITLE:
+		_draw_title(font, mid, gold)
+		return
 	if touch:
 		if state == State.COUNTDOWN or state == State.RACING:
 			touch.draw_driving(hud, state == State.RACING, show_times)
@@ -680,6 +763,39 @@ func _draw_lights(mid: float, lit: int, colour: Color) -> void:
 		hud.draw_circle(Vector2(mid + (i - 1) * 68, y), 24, colour if on else Color("2a2230"))
 		if on:
 			hud.draw_circle(Vector2(mid + (i - 1) * 68, y), 11, colour.lightened(0.5))
+
+
+func _draw_title(font: Font, mid: float, gold: Color) -> void:
+	var h := hud.size.y
+	var unit := minf(hud.size.x / 900.0, h / 560.0)
+	var shade := Color("0a0b12cc")
+	var clear := Color("0a0b1200")
+	var w := hud.size.x
+	hud.draw_polygon(PackedVector2Array([Vector2(0, 0), Vector2(w, 0), Vector2(w, h * 0.36), Vector2(0, h * 0.36)]),
+			PackedColorArray([shade, shade, clear, clear]))
+	hud.draw_polygon(PackedVector2Array([Vector2(0, h * 0.5), Vector2(w, h * 0.5), Vector2(w, h), Vector2(0, h)]),
+			PackedColorArray([clear, clear, shade, shade]))
+	var big := roundi(84 * unit)
+	hud.draw_string(font, Vector2(3, h * 0.15 + big * 0.35 + 3), "SLIPSTREAM 96", HORIZONTAL_ALIGNMENT_CENTER, w, big, Color("000000b0"))
+	hud.draw_string(font, Vector2(0, h * 0.15 + big * 0.35), "SLIPSTREAM 96", HORIZONTAL_ALIGNMENT_CENTER, w, big, gold)
+	var sub_size := roundi(24 * unit)
+	hud.draw_string(font, Vector2(mid - 400, h * 0.15 + big * 0.35 + sub_size * 1.9), "TEN CARS  -  THREE LAPS  -  ONE START LINE",
+			HORIZONTAL_ALIGNMENT_CENTER, 800, sub_size, Color("ffffffd8"))
+	var items := _menu()
+	var size := Vector2(300, 64) * unit
+	menu_rects.clear()
+	for i in items.size():
+		var rect := Rect2(Vector2(mid - size.x * 0.5, h * 0.6 + i * size.y * 1.25), size)
+		menu_rects.append(rect)
+		var chosen := i == menu_index
+		hud.draw_rect(rect, gold if chosen else Color("10121ccc"))
+		hud.draw_rect(rect, Color(gold, 0.7), false, maxf(2.0, 3.0 * unit))
+		var font_size := roundi(34 * unit)
+		hud.draw_string(font, Vector2(rect.position.x, rect.get_center().y + font_size * 0.35), items[i],
+				HORIZONTAL_ALIGNMENT_CENTER, rect.size.x, font_size, Color("10121c") if chosen else Color.WHITE)
+	var hint := "TAP START" if touch else "UP / DOWN to choose  -  ENTER to select"
+	hud.draw_string(font, Vector2(mid - 400, h - 14 * unit), hint, HORIZONTAL_ALIGNMENT_CENTER, 800,
+			roundi(18 * unit), Color("ffffffa0"))
 
 
 func _draw_banner(font: Font, text: String, colour: Color, size: int, y: float) -> void:
