@@ -50,7 +50,6 @@ var beat := 0
 var state := State.TITLE
 var menu_index := 0
 var menu_rects: Array[Rect2] = []
-var title_clock := 0.0
 var show_times := false
 var distance := 0.0
 var lane := 0.0
@@ -118,7 +117,8 @@ func _ready() -> void:
 	beep.stream = _tone(520.0, 0.16)
 	add_child(beep)
 	_reset()
-	_title()
+	state = State.TITLE
+	track.set_lamps(3, Color("e8322e"))
 
 
 func _environment() -> void:
@@ -198,7 +198,6 @@ func _reset() -> void:
 	if touch:
 		touch.clear()
 	state = State.COUNTDOWN
-	cockpit.visible = true
 	countdown = READY_TIME + COUNT_TIME
 	beat = 0
 	track.set_lamps(0, Color.RED)
@@ -252,18 +251,6 @@ func _reset() -> void:
 	hud.queue_redraw()
 
 
-# The title screen: the grid and gantry from behind the pack, with Start and (off the web) Exit.
-func _title() -> void:
-	state = State.TITLE
-	menu_index = 0
-	title_clock = 0.0
-	cockpit.visible = false
-	track.set_lamps(3, Color("e8322e"))
-	_title_view(0.0)
-	_sound()
-	hud.queue_redraw()
-
-
 func _menu() -> Array[String]:
 	var items: Array[String] = ["START"]
 	if not OS.has_feature("web"):
@@ -276,14 +263,6 @@ func _pick(index: int) -> void:
 		_reset()
 	else:
 		get_tree().quit()
-
-
-func _title_view(dt: float) -> void:
-	title_clock += dt
-	var t := title_clock
-	var at := Vector3(-4.6 + 2.2 * sin(t * 0.21), 2.6 + 0.35 * sin(t * 0.13), 40.0 - 3.0 * sin(t * 0.17))
-	var look := Vector3(0.0, 1.0, 0.0)
-	camera.transform = track.pose(0.0) * Transform3D(Basis.looking_at(look - at), at)
 
 
 func _title_input(event: InputEvent) -> void:
@@ -387,7 +366,8 @@ func _physics_process(dt: float) -> void:
 	if state == State.PAUSED:
 		return
 	if state == State.TITLE:
-		_title_view(dt)
+		# Keep the onboard feed live without advancing the grid or countdown.
+		_view(dt)
 		return
 	if state == State.COUNTDOWN:
 		_count_down(dt)
@@ -635,7 +615,7 @@ func _view(dt: float) -> void:
 			Vector3(lane + camera_offset + 0.012 * bump.x, 1.16 + 0.005 * bump.y, 0))
 	var steady := (speed > 28.0 and absf(steer) < 0.25 and absf(load) < 0.25
 			and brake < 0.1 and impact == 0 and rough == 0)
-	cockpit.head.ride(camera, dt, speed, load + 0.18 * steering * pace, bump, kick, shade, steady)
+	cockpit.head.ride(camera, dt, speed, load + 0.18 * steering * pace, bump, kick, shade, steady or state == State.TITLE)
 	_spray(frame, pace)
 
 
