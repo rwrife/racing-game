@@ -12,13 +12,18 @@ func _run() -> void:
 	root.add_child(game)
 	game.set_physics_process(false)
 
-	# The game opens on the title screen, looking at the grid, with Start selected.
-	assert(game.state == game.State.TITLE and game.menu_index == 0 and not game.cockpit.visible)
+	# The menu runs the same live onboard camera as the countdown, not the race clock.
+	assert(game.state == game.State.TITLE and game.menu_index == 0 and game.cockpit.visible)
 	var items: Array = game._menu()
 	assert(items[0] == "START" and items.size() == (1 if OS.has_feature("web") else 2))
-	var before: Vector3 = game.camera.global_position
-	game._physics_process(1.0)
-	assert(game.camera.global_position.distance_to(before) > 0.05)
+	var clock: float = game.cockpit.lens.get_shader_parameter("clock")
+	var grid: float = game.distance
+	for i in 5 * 60:
+		game._physics_process(TICK)
+	assert(game.cockpit.lens.get_shader_parameter("clock") > clock)
+	assert(game.distance == grid and game.countdown == game.READY_TIME + game.COUNT_TIME)
+	var onboard: Transform3D = game.camera.global_transform
+	assert(game.cockpit.head.lens.global_transform.is_equal_approx(onboard))
 	assert(game.track.lamps[0].albedo_color.r > 0.8 and game.state == game.State.TITLE)
 	if items.size() == 2:
 		var down := InputEventKey.new()
@@ -33,6 +38,7 @@ func _run() -> void:
 	enter.pressed = true
 	game._input(enter)
 	assert(game.state == game.State.COUNTDOWN and game.cockpit.visible and game.place == 9)
+	assert(game.camera.global_transform.is_equal_approx(onboard))
 
 	# Ten cars sit in two staggered columns behind the line, the player ninth.
 	assert(game.LAPS == 3 and game.rivals.size() == 9)
