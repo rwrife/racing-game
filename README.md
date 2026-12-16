@@ -2,7 +2,7 @@
 
 **[Play in your browser](https://rwrife.github.io/racing-game/?play)** · [Watch the widescreen gameplay clip](https://rwrife.github.io/racing-game/media/onboard.mp4?v=2bd47d80) · [Original prompt](#original-prompt)
 
-The game opens on the same live, grainy wide-angle view from above the driver's helmet that you race with. Choose **Start** or, outside the browser, **Exit** (arrow keys or W/S plus Enter, mouse, touch or a controller). Start ninth on a ten-car standing grid, wait for the lights, then pass eight rivals and weave through slower traffic over three laps of a 4.43 km circuit. Cross the line to finish and the car drives itself while the results show, until you restart. The challenge behind the game was to make a live, steerable race look like a grainy onboard recording.
+The game opens on the same live, grainy wide-angle view from above the driver's helmet that you race with. Choose **Start** or, outside the browser, **Exit** (arrow keys or W/S plus Enter, mouse, touch or a controller). You start last on a ten-car standing grid. The nine rivals get a quicker launch at green. You have three laps of a 4.43 km circuit to pass them and weave through slower traffic. Cross the line to finish and the car drives itself while the results show, until you restart. The challenge behind the game was to make a live, steerable race look like a grainy onboard recording.
 
 Built in **Godot 4.8** with GitHub Copilot using **Astra 6.3** (GPT-6.3 Astra).
 
@@ -44,7 +44,7 @@ Use a browser with WebGL 2 and WebAssembly. The timing display is hidden by defa
 
 The car follows the general direction of the circuit and limits speed through corners. Steer into bends to counter drift and brake to tighten your line. Listen for the tires starting to squeal under heavy braking or cornering. A collision pushes the car back immediately, but the camera absorbs the hit more gradually.
 
-Once you take the lead, you'll catch slower cars traveling alone or in groups of two or three. Their pace, spacing and liveries vary each race. These backmarkers can make contact and cost you time, but only the original eight rivals count toward your position.
+Once you're 350 m past the start line, slower cars appear ahead even if you're still chasing the pack. They travel alone or in groups of two or three. Their pace, spacing and liveries vary each race. These backmarkers can make contact and cost you time, but only the original nine rivals count toward your position.
 
 Try putting just one wheel over the white line. A raised kerb kicks that wheel up; loose ground slows the car, rattles under the tire and sprays grit from that side. Fresh specks pile up on the lens while airflow pushes older marks outward and carries them away. They clear faster at speed and stay put when stopped. Restarting cleans the lens. [See and hear it in the 13-second onboard clip](https://rwrife.github.io/racing-game/media/onboard.mp4?v=2bd47d80).
 

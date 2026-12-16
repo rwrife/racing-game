@@ -8,7 +8,8 @@ const LAPS := 3
 const MAX_SPEED := 84.0
 # Ten cars start in two staggered columns behind the line: the player and nine rivals.
 const RIVALS := 9
-const PLAYER_SLOT := 8
+const PLAYER_SLOT := RIVALS
+const TRAFFIC_AFTER := 350.0
 const READY_TIME := 1.0
 const COUNT_TIME := 3.0
 const LANES := [-0.42, 2.4, -2.5, 0.8, -1.45, 3.12, 0.5, -3.0, 1.6]
@@ -83,10 +84,6 @@ static func slot_distance(slot: int) -> float:
 
 static func slot_lane(slot: int) -> float:
 	return 2.1 if slot & 1 else -2.1
-
-
-static func rival_slot(index: int) -> int:
-	return index if index < PLAYER_SLOT else index + 1
 
 
 func _ready() -> void:
@@ -239,8 +236,8 @@ func _reset() -> void:
 	traffic.clear()
 	for i in rivals.size():
 		var r := rivals[i]
-		r.distance = slot_distance(rival_slot(i))
-		r.lane = slot_lane(rival_slot(i))
+		r.distance = slot_distance(i)
+		r.lane = slot_lane(i)
 		r.speed = 0.0
 		r.lateral = 0.0
 		r.finished = false
@@ -544,13 +541,17 @@ func _update_traffic() -> void:
 		if gap < -24.0 or gap > camera.far + 50.0:
 			traffic[i].car.queue_free()
 			traffic.remove_at(i)
-	if not traffic.is_empty() or place != 1 or distance + 500.0 >= LAPS * track.length:
+	if not traffic.is_empty() or distance < TRAFFIC_AFTER or distance + 500.0 >= LAPS * track.length:
 		return
 	var start := distance + randf_range(235.0, 325.0)
 	var cruise := randf_range(46.0, 57.0)
 	var liveries := range(rivals.size())
 	liveries.shuffle()
 	for i in randi_range(1, 3):
+		# A rival may already occupy this stretch when the player is chasing the pack.
+		for rival in rivals:
+			if absf(wrapf(rival.distance - start, -track.length / 2, track.length / 2)) < 14.0:
+				return
 		var index: int = liveries[i]
 		var r := Rival.new(index, rivals[index].car.mesh, cruise, 23.0)
 		r.distance = start
@@ -572,8 +573,9 @@ func _drive_rival(r: Rival, field: Array[Rival], dt: float) -> void:
 			path = other.lane + (2.54 if other.lane < 0 else -2.54)
 			if gap < 7:
 				goal = minf(goal, other.speed - 3.0)
-	# A standing start launches harder than the cruise acceleration that follows.
 	var launch := 8.0 * clampf(1.0 - r.speed / maxf(goal, 1.0), 0.0, 1.0)
+	# Beat full throttle off the line, then return to normal acceleration.
+	launch += 9.0 * (1.0 - smoothstep(0.5, 2.0, elapsed))
 	r.speed = move_toward(r.speed, maxf(goal, 0), dt * (24 if goal < r.speed else 8.9 + launch))
 	r.lateral = clampf((clampf(path, -4.45, 4.45) - r.lane) * 1.7, -3.1, 3.1)
 	r.lane += r.lateral * dt
