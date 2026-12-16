@@ -69,6 +69,7 @@ func _run() -> void:
 	assert(game.beep.stream.data.size() > 10000)
 
 	# Drive the whole race with the player's autopilot as a stand-in for a human.
+	seed(0) # Keep backmarker packs reproducible.
 	game._reset()
 	game.countdown = 0.0
 	game._count_down(TICK)
