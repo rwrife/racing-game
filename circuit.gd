@@ -21,6 +21,7 @@ const ROUTE := [
 var length: float
 var markers := PackedFloat32Array()
 var bridges := PackedFloat32Array()
+var lamps: Array[StandardMaterial3D] = []
 var frames: Array[Transform3D] = []
 var step: float
 var g := Geometry.new()
@@ -256,6 +257,48 @@ func _bridge(s: float, ad: int) -> void:
 	g.emit(self)
 
 
+# Painted chequered line and grid boxes behind it, plus the gantry that holds the start lights.
+func _grid() -> void:
+	g.frame = pose(0.0)
+	for row in 2:
+		for col in 20:
+			var tint := WHITE if (row + col) % 2 == 0 else Color("16161c")
+			g.box(Vector3(-5.7 + 0.6 * col, 0.04, -0.3 + 0.6 * row), Vector3(0.6, 0.06, 0.6), tint)
+	for slot in 10:
+		var z := 3.6 + 8.0 * (slot >> 1) + 4.0 * (slot & 1)  # mirrors Race.slot_distance
+		var x := 2.1 if slot & 1 else -2.1
+		g.box(Vector3(x, 0.04, z + 0.2), Vector3(2.6, 0.06, 0.18), WHITE)
+		g.box(Vector3(x - 1.2, 0.04, z - 0.5), Vector3(0.18, 0.06, 1.4), WHITE)
+		g.box(Vector3(x + 1.2, 0.04, z - 0.5), Vector3(0.18, 0.06, 1.4), WHITE)
+	var x := wall(0.0) + 1.1
+	for side in [-x, x]:
+		g.box(Vector3(side, 3.5, 0), Vector3(0.5, 7, 0.9), STEEL)
+	g.box(Vector3(0, 7.3, 0), Vector3(x * 2 + 0.6, 1.9, 1.0), STEEL)
+	g.box(Vector3(0, 6.3, 0), Vector3(x * 2, 0.3, 0.8), DARK)
+	for lamp_x in [-3.0, 0.0, 3.0]:
+		g.box(Vector3(lamp_x, 7.3, 0.52), Vector3(1.9, 1.5, 0.12), DARK)
+	g.emit(self)
+	var frame := pose(0.0)
+	for lamp_x in [-3.0, 0.0, 3.0]:
+		var light := MeshInstance3D.new()
+		var quad := QuadMesh.new()
+		quad.size = Vector2(1.3, 1.3)
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.albedo_color = Color("2a2230")
+		quad.material = mat
+		light.mesh = quad
+		add_child(light)
+		light.transform = frame * Transform3D(Basis.IDENTITY.rotated(UP, PI), Vector3(lamp_x, 7.3, 0.6))
+		lamps.append(mat)
+
+
+# Lights the gantry: `lit` lamps in `colour`, the rest dark.
+func set_lamps(lit: int, colour: Color) -> void:
+	for i in lamps.size():
+		lamps[i].albedo_color = colour if i < lit else Color("2a2230")
+
+
 func _stands(start: float, count: int, side: float, roof: bool) -> void:
 	for i in count:
 		var s := start + 12.0 * i
@@ -379,6 +422,7 @@ func _landmarks() -> void:
 	_stands(markers[9] + 68, 13, -1, false)
 	_stands(markers[14] + 65, 12, -1, true)
 	_stands(markers[15] + 146, 9, 1, false)
+	_grid()
 	_pits()
 	_ferris()
 	for s in [380, 647, 1232, 1889, 2105, 3372]:
